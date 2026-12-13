@@ -15,6 +15,17 @@ godot --path .
 
 Choose a wrestler and optionally enter a numeric seed on the title screen. The same seed and choices reproduce a career in this version (map/rewards/checkpoint restore are seed-driven).
 
+### Web (HTML5) build
+
+A web export is included in `docs/` (GitHub Pages-ready). To regenerate it:
+
+```bash
+godot --headless --path . --export-pack Web docs/index.pck
+# then copy the Godot 4.7.2 web runtime (index.js/index.wasm/worklet files) into docs/
+```
+
+The checked-in `docs/` build was packaged with the Godot 4.7.2 stable web runtime and the project PCK exported from this repo.
+
 > Note: this repo keeps optional local MCP tooling wiring in `project.godot`/`.mcp.json` for development. If the `addons/godot_mcp_toolkit` addon is not installed locally, Godot may log missing-addon errors on boot; the game itself does not depend on it.
 
 ## Road to the belt
