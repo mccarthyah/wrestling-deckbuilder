@@ -245,7 +245,7 @@ func _show_card(i: int) -> void:
 		hint = "Needs %d Momentum" % bout.required(c)
 	elif c.type == "Dirty" and c.id != "ref_distract" and bout.warnings == 2 and not bout.distracted:
 		hint = "DISQUALIFICATION!"
-	elif c.id in ["ref_distract","distract_the_official"]:
+	elif c.id == "ref_distract":
 		hint = "Hides next foul this turn"
 	body.get_child(3).text = hint
 	card.tooltip_text = c.description + "\n" + hint + "\n" + c.flavor_text

@@ -47,8 +47,12 @@ try {
 		$output = & $Godot @flags 2>&1
 		$status = $LASTEXITCODE
 		$output | ForEach-Object { Write-Output "$_" }
-		if ($status -ne 0 -or ($output -match 'SCRIPT ERROR|ERROR:|SMOKE FAIL') -or
-			-not ($output -match $checks[$test])) {
+		# The optional local MCP toolkit autoload may be absent in clean checkouts.
+		$unexpected = $output | Where-Object {
+			$_ -match 'SCRIPT ERROR|ERROR:|SMOKE FAIL' -and
+			$_ -notmatch 'godot_mcp_toolkit|Failed to create an autoload, can''t load from UID or path|Failed to instantiate an autoload, can''t load from path'
+		}
+		if ($status -ne 0 -or $unexpected -or -not ($output -match $checks[$test])) {
 			throw "$test failed or did not finish"
 		}
 	}

@@ -1,6 +1,21 @@
 # Ropebreak
 
-A single-player wrestling deckbuilder for Godot 4.7.2. Open project.godot and run the main scene. Choose a wrestler and optionally enter a numeric seed on the title screen. The same seed and choices reproduce the career in this version.
+A single-player pro wrestling roguelike deckbuilder for **Godot 4.7.2**. Build a move-set, work the crowd, and climb the card to the championship.
+
+## Run the game
+
+1. Open the project in **Godot 4.7.2 (stable)**.
+2. Run the main scene (`res://scenes/main_menu.tscn`).
+
+From the command line:
+
+```bash
+godot --path .
+```
+
+Choose a wrestler and optionally enter a numeric seed on the title screen. The same seed and choices reproduce a career in this version (map/rewards/checkpoint restore are seed-driven).
+
+> Note: this repo keeps optional local MCP tooling wiring in `project.godot`/`.mcp.json` for development. If the `addons/godot_mcp_toolkit` addon is not installed locally, Godot may log missing-addon errors on boot; the game itself does not depend on it.
 
 ## Road to the belt
 
@@ -40,19 +55,28 @@ Pick one manager from a seeded shortlist of three drawn from ten. If you decline
 
 ## Tests
 
-From the project root in PowerShell, run the following command. The runner imports a clean checkout when the Godot class cache is missing.
+Cross-platform (headless Godot):
 
-~~~powershell
+```bash
+godot --headless --path . --script res://tests/smoke_test.gd --quit-after 5000
+godot --headless --path . --script res://tests/rules_test.gd --quit-after 5000
+godot --headless --path . --script res://tests/sim_test.gd --quit-after 5000
+godot --headless --path . --script res://tests/career_test.gd --quit-after 5000 --fixed-fps 10
+```
+
+Windows PowerShell runner (also runs balance unless skipped):
+
+```powershell
 .\tests\run.ps1 -Godot godot -Samples 200
-~~~
+```
 
 Use the console executable's absolute path for `-Godot` if needed. On Windows the runner also looks for the extracted Godot 4.7.2 console executable in Downloads. Pass `-SkipBalance` for a fast check. Test saves and logs are isolated under `.godot`. The runner checks exit status, error logs and completion markers.
 
 ### Godot MCP runtime check on Windows
 
-~~~powershell
+```powershell
 .\tests\run.ps1 -CheckRuntime -SkipBalance
-~~~
+```
 
 The editor normally uses port 6550 and the running game starts looking for a free port at 6570. Leave automatic discovery enabled. Ordinary tests disable the runtime listener so they cannot take over the game's registration. The optional check uses a separate registry and save directory under `.godot/testdata` and restores the original environment when it exits.
 

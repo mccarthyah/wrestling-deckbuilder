@@ -298,7 +298,7 @@ func _resolve(c: CardData) -> void:
 				method = "Disqualification"
 				return
 		distracted = false
-	if c.id in ["ref_distract","distract_the_official"]:
+	if c.id == "ref_distract":
 		distracted = true
 	var raw := damage(c)
 	var dealt := mini(foe, maxi(0, raw - guard))
@@ -445,8 +445,7 @@ func end_turn(reaction := -1) -> bool:
 	pumped = maxi(0, pumped - 1)
 	foe_vulnerable = maxi(0, foe_vulnerable - 1)
 	foe_exposed = maxi(0, foe_exposed - 1)
-	if not stunned and intent.damage:
-		foe_weak = maxi(0, foe_weak - 1)
+	foe_weak = maxi(0, foe_weak - 1)
 	if stunned:
 		stunned -= 1
 		events.append("Opponent stunned. Turn skipped.")
@@ -478,7 +477,12 @@ func end_turn(reaction := -1) -> bool:
 				vulnerable += 1
 				exposed += 1
 			enemy_momentum = 0 if intent.is_finisher else mini(10, enemy_momentum + intent.momentum_gain)
-			heat = maxi(0, heat - ceili(absf(intent.heat_gain) * 0.3))
+			# Negative heat_gain = dirty/cheap heat (drains crowd goodwill).
+			# Positive heat_gain = opponent works the crowd (contests player heat).
+			if intent.heat_gain < 0:
+				heat = maxi(0, heat - ceili(absf(intent.heat_gain) * 0.4))
+			elif intent.heat_gain > 0:
+				heat = maxi(0, heat - ceili(intent.heat_gain * 0.2))
 	if method == "":
 		_start_turn()
 	return true
