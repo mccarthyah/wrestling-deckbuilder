@@ -4,6 +4,7 @@ var cards: Dictionary = {}
 
 func _ready() -> void:
 	_register_all_cards()
+	_register_expansion()
 
 
 func get_card(id: String) -> CardData:
@@ -41,24 +42,31 @@ func get_reward_pool(archetype: String = "", include_signatures: bool = false) -
 	return pool
 
 
-func get_random_rewards(count: int, archetype: String, rng: RandomNumberGenerator) -> Array[CardData]:
+func get_random_rewards(count: int, archetype: String, rng: RandomNumberGenerator, tier: int = 1, deck: Array = []) -> Array[CardData]:
+	if count <= 0:
+		return []
 	var pool := get_reward_pool(archetype, true)
+	var owned := {}
+	for card in deck:
+		owned[card.id] = owned.get(card.id, 0) + 1
 	# weight by rarity
 	var weighted: Array[CardData] = []
 	for c in pool:
+		if owned.get(c.id, 0) >= 2:
+			continue
 		var copies := 1
 		match c.rarity:
 			"common":
-				copies = 5
+				copies = maxi(2, 6 - tier)
 			"uncommon":
 				copies = 3
 			"rare":
-				copies = 1
+				copies = tier
 			"signature":
 				copies = 2
 		for i in copies:
 			weighted.append(c)
-	weighted.shuffle()
+	shuffle(weighted, rng)
 	var picks: Array[CardData] = []
 	var seen: Dictionary = {}
 	for c in weighted:
@@ -72,7 +80,7 @@ func get_random_rewards(count: int, archetype: String, rng: RandomNumberGenerato
 
 
 func get_starter_deck(archetype: String) -> Array[String]:
-	# 10-card starter decks. All include some basics plus archetype flavor.
+	# Ten core moves plus the signature and finisher.
 	var base: Array[String] = [
 		"jab", "jab", "jab",
 		"body_slam", "body_slam",
@@ -85,9 +93,9 @@ func get_starter_deck(archetype: String) -> Array[String]:
 		"powerhouse":
 			return [
 				"jab", "jab",
-				"big_boot", "big_boot",
+				"big_boot",
 				"body_slam",
-				"clubberin", "clubberin",
+				"clubberin",
 				"guard",
 				"go_for_pin",
 				"taunt",
@@ -96,8 +104,8 @@ func get_starter_deck(archetype: String) -> Array[String]:
 			]
 		"high_flyer":
 			return [
-				"jab", "jab",
-				"dropkick", "dropkick",
+				"jab",
+				"dropkick",
 				"arm_drag",
 				"crossbody",
 				"plancha",
@@ -109,28 +117,28 @@ func get_starter_deck(archetype: String) -> Array[String]:
 			]
 		"technician":
 			return [
-				"jab", "jab",
+				"jab",
 				"body_slam",
-				"arm_drag", "arm_drag",
+				"arm_drag",
 				"headlock",
-				"guard", "guard",
+				"guard", "jab",
 				"go_for_pin",
 				"taunt",
-				"chain_wrestling",
+				"wrist_control",
 				"single_leg",
 			]
 		"heel":
 			return [
-				"jab", "jab",
+				"jab",
 				"body_slam",
-				"chop", "chop",
+				"chop",
 				"eye_poke",
 				"guard",
 				"go_for_pin",
 				"taunt",
 				"cheap_shot",
 				"ref_distract",
-				"thumb_to_eye",
+				"clothesline",
 			]
 	return base
 
@@ -220,7 +228,7 @@ func _register_all_cards() -> void:
 		"apply_weak": 1,
 		"momentum_gain": 1,
 		"rarity": "uncommon",
-		"description": "Deal 13 damage. Apply 1 Weak.",
+		"description": "Deal 13 damage. Apply 1 Weak. Gain 1 Momentum.",
 		"flavor_text": "A wild swing that rattles the jaw.",
 	})
 	_reg({
@@ -369,13 +377,13 @@ func _register_all_cards() -> void:
 		"type": "Signature",
 		"cost": 2,
 		"damage": 8,
-		"block": 6,
+		"block": 4,
 		"draw_cards": 1,
 		"momentum_gain": 2,
 		"is_signature": true,
 		"rarity": "signature",
 		"archetype": "technician",
-		"description": "Deal 8 damage. Gain 6 Block. Draw 1 card. Gain 2 Momentum.",
+		"description": "Deal 8 damage. Gain 4 Block. Draw 1 card. Gain 2 Momentum.",
 		"flavor_text": "One suplex is never enough for a technician.",
 	})
 
@@ -491,7 +499,7 @@ func _register_all_cards() -> void:
 		"submission_damage": 5,
 		"apply_vulnerable": 1,
 		"rarity": "common",
-		"description": "Deal 5 damage. Apply 1 Vulnerable. Deals 5 extra damage if target is Vulnerable or Downed.",
+		"description": "Deal 5 damage. Apply 1 Vulnerable. +5 vs Vulnerable, Exposed or Downed.",
 		"flavor_text": "Bend the joint until they think about quitting.",
 	})
 	_reg({
@@ -503,7 +511,7 @@ func _register_all_cards() -> void:
 		"submission_damage": 8,
 		"apply_weak": 1,
 		"rarity": "uncommon",
-		"description": "Deal 8 damage. Apply 1 Weak. Deals 8 extra damage if target is Vulnerable or Downed.",
+		"description": "Deal 8 damage. Apply 1 Weak. Deals 8 extra damage if target is Vulnerable, Exposed or Downed.",
 		"flavor_text": "Sit back and wrench the spine.",
 	})
 	_reg({
@@ -528,7 +536,7 @@ func _register_all_cards() -> void:
 		"apply_vulnerable": 2,
 		"apply_weak": 2,
 		"rarity": "rare",
-		"description": "Deal 10 damage. Apply 2 Vulnerable and 2 Weak. Deals 10 extra damage if target is Vulnerable or Downed.",
+		"description": "Deal 10 damage. Apply 2 Vulnerable and 2 Weak. Deals 10 extra damage if target is Vulnerable, Exposed or Downed.",
 		"flavor_text": "The legs are tied in knots and the pain won't stop.",
 	})
 	_reg({
@@ -734,7 +742,7 @@ func _register_all_cards() -> void:
 		"heat_loss": 5,
 		"rarity": "common",
 		"archetype": "heel",
-		"description": "Gain 2 Momentum. Lose 5 Crowd Heat.",
+		"description": "Gain 2 Momentum. Lose 5 Heat. Hide the next foul this turn.",
 		"flavor_text": "\"Hey ref, is that Ric Flair in the crowd?\"",
 	})
 	_reg({
@@ -779,15 +787,15 @@ func _register_all_cards() -> void:
 		"id": "exposed_turnbuckle",
 		"card_name": "Exposed Turnbuckle",
 		"type": "Signature",
-		"cost": 1,
-		"damage": 7,
+		"cost": 2,
+		"damage": 11,
 		"apply_stunned": 1,
 		"momentum_gain": 2,
 		"heat_loss": 8,
 		"is_signature": true,
 		"rarity": "signature",
 		"archetype": "heel",
-		"description": "Deal 7 damage. Apply 1 Stunned. Gain 2 Momentum. Lose 8 Crowd Heat.",
+		"description": "Deal 11 damage. Apply 1 Stunned. Gain 2 Momentum. Lose 8 Crowd Heat.",
 		"flavor_text": "Whoops. The padding fell off. What a shame.",
 	})
 
@@ -812,13 +820,13 @@ func _register_all_cards() -> void:
 		"type": "Signature",
 		"cost": 1,
 		"damage": 6,
-		"block": 6,
+		"block": 4,
 		"draw_cards": 1,
 		"momentum_gain": 1,
 		"is_signature": true,
 		"rarity": "signature",
 		"archetype": "technician",
-		"description": "Deal 6 damage. Gain 6 Block. Draw 1 card. Gain 1 Momentum.",
+		"description": "Deal 6 damage. Gain 4 Block. Draw 1 card. Gain 1 Momentum.",
 		"flavor_text": "A seamless flow of holds and counters.",
 	})
 
@@ -859,14 +867,14 @@ func _register_all_cards() -> void:
 		"type": "Finisher",
 		"cost": 2,
 		"damage": 16,
-		"submission_damage": 14,
-		"apply_stunned": 1,
-		"apply_vulnerable": 2,
+		"submission_damage": 10,
+		"apply_weak": 1,
+		"apply_vulnerable": 1,
 		"is_finisher": true,
 		"finisher_threshold": 6,
 		"rarity": "finisher",
 		"archetype": "technician",
-		"description": "Requires 6 Momentum. Deal 16 damage (+14 if Vulnerable/Downed). Apply 1 Stunned and 2 Vulnerable. Spend all Momentum.",
+		"description": "Requires 6 Momentum. Deal 16 (+10 vs hurt). Apply 1 Weak and 1 Vulnerable. Spend all Momentum.",
 		"flavor_text": "Sit back deep. Ask them the question.",
 	})
 	_reg({
@@ -1035,7 +1043,7 @@ func _register_all_cards() -> void:
 		"heat_gain": 10,
 		"rarity": "uncommon",
 		"archetype": "powerhouse",
-		"description": "Gain 2 Pumped (extra Momentum from attacks). Gain 10 Crowd Heat.",
+		"description": "Gain 2 Pumped (+1 attack damage and Momentum on attacks). Gain 10 Crowd Heat.",
 		"flavor_text": "Feel the power surge.",
 	})
 	_reg({
@@ -1060,7 +1068,7 @@ func _register_all_cards() -> void:
 		"apply_exposed": 1,
 		"rarity": "uncommon",
 		"archetype": "technician",
-		"description": "Deal 5 damage. Apply 1 Exposed. Deals 6 extra damage if target is Vulnerable or Downed.",
+		"description": "Deal 5 damage. Apply 1 Exposed. Deals 6 extra damage if target is Vulnerable, Exposed or Downed.",
 		"flavor_text": "Torque the ankle and take the base away.",
 	})
 	_reg({
@@ -1075,4 +1083,90 @@ func _register_all_cards() -> void:
 		"flavor_text": "Stomp them in the corner!",
 	})
 
-	print("CardDB: registered %d cards" % cards.size())
+
+func shuffle(items: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(items.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = items[i]
+		items[i] = items[j]
+		items[j] = tmp
+
+
+func _register_expansion() -> void:
+	var targets := {
+		"Head": ["jab","big_boot","chop","superkick","headlock","sleeper_hold","rope_hung_stunner"],
+		"Legs": ["single_leg","leg_drop","heel_hook","sharpshooter","figure_four","boston_crab","dropkick"],
+		"Arms": ["arm_drag","armbar","chain_wrestling","counter_grapple"],
+		"Torso": ["power_slam","body_slam","powerbomb_sig","crossbody","bear_hug","powerbomb_symphony"],
+	}
+	for location in targets:
+		for id in targets[location]:
+			cards[id].target = location
+	# Targeted moves share one effect vocabulary with the original roster.
+	_move("Irish Whip", "Grapple", 1, 4, "", {"position":"Ropes","draw_cards":1})
+	_move("Clothesline", "Strike", 1, 6, "Head", {"momentum_gain":1})
+	_move("Corner Whip", "Grapple", 1, 5, "Torso", {"position":"Corner"})
+	_move("Toss Outside", "Grapple", 1, 6, "Torso", {"position":"Ringside"})
+	_move("Inside Cradle", "Grapple", 1, 3, "Legs", {"position":"Centre","apply_exposed":2})
+	_move("Back Elbow", "Strike", 1, 6, "Head", {"block":2})
+	_move("Snapmare", "Grapple", 1, 5, "Head", {"apply_downed":true})
+	_move("Dragon Screw", "Grapple", 1, 5, "Legs", {"apply_weak":1})
+	_move("Knee Lift", "Strike", 1, 6, "Torso", {"heat_gain":8})
+	_move("Hammerlock", "Submission", 1, 4, "Arms", {"submission_damage":5,"block":2})
+	_move("Ankle Lock", "Submission", 2, 9, "Legs", {"submission_damage":9})
+	_move("Abdominal Stretch", "Submission", 1, 4, "Torso", {"submission_damage":6,"heat_gain":5})
+	_move("Chinlock", "Submission", 1, 5, "Head", {"submission_damage":4,"momentum_gain":1})
+	_move("Wrist Control", "Grapple", 1, 3, "Arms", {"draw_cards":1,"block":3})
+	_move("Rolling Escape", "Reversal", 1, 0, "", {"position":"Centre","block":7})
+	_move("Sidestep", "Reversal", 1, 0, "", {"block":5,"apply_exposed":1})
+	_move("Turn the Tables", "Reversal", 2, 7, "Arms", {"block":9,"heat_gain":8})
+	_move("Second Rope Dive", "Aerial", 2, 12, "Torso", {"heat_gain":14,"momentum_gain":1})
+	_move("Flying Forearm", "Aerial", 1, 5, "Head", {"draw_cards":1})
+	_move("Crowd Chant", "Psychology", 1, 0, "", {"heat_gain":15,"apply_pumped":2})
+	_move("Rally Cry", "Psychology", 1, 0, "", {"heal":4,"draw_cards":1,"exhaust":true})
+	_move("Fake Injury", "Dirty", 0, 0, "", {"block":5,"heat_loss":8,"exhaust":true})
+	_move("Rope Rake", "Dirty", 1, 6, "Head", {"apply_vulnerable":1,"heat_loss":6})
+	_move("Grandstand", "Psychology", 0, 0, "", {"heat_gain":12,"momentum_gain":2,"exhaust":true})
+	_move("Avalanche", "Strike", 2, 14, "Torso", {"position":"Corner"}, "powerhouse")
+	_move("Press Slam", "Grapple", 2, 13, "Arms", {"apply_downed":true}, "powerhouse")
+	_move("Shoulder Block", "Strike", 1, 6, "Torso", {"block":4}, "powerhouse")
+	_move("Spinning Slam", "Grapple", 2, 13, "Torso", {"momentum_gain":3}, "powerhouse")
+	_move("Bear Trap", "Submission", 2, 10, "Torso", {"submission_damage":8,"block":3}, "powerhouse")
+	_move("No Sell", "Reversal", 1, 0, "", {"block":10,"heat_gain":10,"exhaust":true}, "powerhouse")
+	_move("Rope Walk", "Aerial", 1, 5, "Arms", {"position":"Ropes","heat_gain":10}, "high_flyer")
+	_move("Shooting Star", "Aerial", 2, 15, "Torso", {"self_damage":2,"apply_downed":true}, "high_flyer")
+	_move("Corkscrew", "Aerial", 1, 5, "Legs", {"draw_cards":1,"heat_gain":6}, "high_flyer")
+	_move("Satellite Kick", "Strike", 1, 7, "Head", {"momentum_gain":1}, "high_flyer")
+	_move("Vault", "Reversal", 1, 0, "", {"block":6,"position":"Corner","draw_cards":1}, "high_flyer")
+	_move("Tope", "Aerial", 2, 13, "Torso", {"position":"Ringside","heat_gain":18}, "high_flyer")
+	_move("Bow and Arrow", "Submission", 2, 9, "Torso", {"submission_damage":9,"apply_weak":1}, "technician")
+	_move("Leg Lace", "Submission", 1, 4, "Legs", {"submission_damage":6,"draw_cards":1}, "technician")
+	_move("Crucifix", "Grapple", 1, 5, "Arms", {"apply_exposed":2}, "technician")
+	_move("Bridge Escape", "Reversal", 1, 0, "", {"block":7,"momentum_gain":2}, "technician")
+	_move("Dragon Sleeper", "Submission", 2, 10, "Head", {"submission_damage":8,"apply_exposed":1}, "technician")
+	_move("Arm Wrench", "Grapple", 1, 5, "Arms", {"apply_vulnerable":1}, "technician")
+	_move("Tights Pull", "Dirty", 1, 5, "Legs", {"apply_exposed":3,"heat_loss":8}, "heel")
+	_move("Blind Tag", "Dirty", 1, 6, "Head", {"apply_stunned":1,"heat_loss":10,"exhaust":true}, "heel")
+	_move("Foot on Ropes", "Reversal", 1, 0, "", {"position":"Ropes","block":8,"draw_cards":1}, "heel")
+	_move("Distract the Official", "Psychology", 0, 0, "", {"draw_cards":1,"heat_loss":5,"exhaust":true}, "heel")
+	_move("Cheap Pinch", "Dirty", 1, 4, "Arms", {"apply_weak":2,"draw_cards":1}, "heel")
+	_move("Corner Choke", "Dirty", 2, 14, "Head", {"position":"Corner","apply_exposed":1}, "heel")
+
+
+func _move(title: String, kind: String, cost: int, damage: int, target: String, effects: Dictionary, style := "") -> void:
+	var data := {"id":title.to_snake_case(), "card_name":title, "type":kind,
+		"cost":cost, "damage":damage, "target":target, "archetype":style}
+	data.merge(effects)
+	data.rarity = "rare" if effects.has("exhaust") or damage >= 14 else ("uncommon" if style != "" or cost == 2 else "common")
+	var parts: Array[String] = []
+	if damage:
+		parts.append("%d damage" % damage)
+	var text := {"block":"+%d Block","draw_cards":"Draw %d","momentum_gain":"+%d Momentum",
+		"heat_gain":"+%d Heat","heat_loss":"-%d Heat","apply_weak":"%d Weak",
+		"apply_exposed":"%d Exposed","apply_stunned":"%d Stun","apply_vulnerable":"%d Vulnerable",
+		"apply_pumped":"%d Pumped","submission_damage":"+%d vs hurt targets",
+		"self_damage":"%d recoil","heal":"Heal %d","position":"Move to %s"}
+	for key in effects:
+		parts.append(text[key] % effects[key] if text.has(key) else ("Downed" if key == "apply_downed" else "Exhaust"))
+	data.description = ". ".join(parts) + "."
+	_reg(data)

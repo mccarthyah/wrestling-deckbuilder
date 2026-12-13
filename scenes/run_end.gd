@@ -86,7 +86,7 @@ func _build_ui() -> void:
 	var mgr := GameState.manager_name if GameState.manager_name != "" else "None"
 	body.text = """[b]RUN STATS[/b]
 Wrestler: [color=#f2c94c]%s[/color]
-Matches Won: [color=#8bcb6e]%d[/color]
+Matches Won: [color=#8bcb6e]%d / 10[/color]
 Pinfall Wins: [color=#ffd36a]%d[/color]
 Total Damage Dealt: [color=#ff9999]%d[/color]
 Final Deck Size: [color=#9ad1ff]%d[/color]
@@ -101,6 +101,7 @@ Condition Remaining: [color=#f2a6a6]%d / %d[/color]""" % [
 		maxi(0, GameState.current_condition),
 		GameState.max_condition,
 	]
+	body.text += "\nSubmissions %d    •    Stars %d    •    Seed %d    %s" % [GameState.submissions, GameState.stars, GameState.run_seed, GameState.save_error]
 	v.add_child(body)
 
 	if won:

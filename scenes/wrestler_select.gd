@@ -218,7 +218,7 @@ func _select_wrestler(index: int) -> void:
 	_detail_name.text = w.display_name
 	_detail_tagline.text = '"%s"' % w.tagline
 	_detail_desc.text = w.description
-	_portrait_letter.text = w.display_name.left(1)
+	_portrait_letter.text = w.display_name.trim_prefix('"').left(1)
 
 	var portrait_style := StyleBoxFlat.new()
 	portrait_style.bg_color = w.portrait_color
@@ -290,7 +290,9 @@ func _select_wrestler(index: int) -> void:
 
 func _on_start_career() -> void:
 	var w := _wrestlers[_selected_index]
-	GameState.start_new_run(w)
+	GameState.start_new_run(w, GameState.chosen_seed)
+	GameState.chosen_seed = -1
+	GameState.checkpoint()
 	get_tree().change_scene_to_file("res://scenes/run_map.tscn")
 
 

@@ -7,6 +7,7 @@ func _init() -> void:
 
 	var card_db = root.get_node("CardDB")
 	var game_state = root.get_node("GameState")
+	game_state.save_path = "res://.godot/smoke_test.json"
 	print("SMOKE: CardDB cards=", card_db.cards.size())
 
 	var wrestlers = WrestlerData.get_playable_wrestlers()
@@ -15,7 +16,7 @@ func _init() -> void:
 	print("SMOKE: enemies=", enemies.size())
 
 	# Start a run
-	game_state.start_new_run(wrestlers[0])
+	game_state.start_new_run(wrestlers[0], 11)
 	print("SMOKE: deck size=", game_state.deck.size())
 	print("SMOKE: nodes=", game_state.run_nodes.size())
 	print("SMOKE: current node=", game_state.get_current_node())
@@ -33,6 +34,8 @@ func _init() -> void:
 		var packed = load(path)
 		if packed == null:
 			print("SMOKE FAIL: could not load ", path)
+			quit(1)
+			return
 		else:
 			var inst = packed.instantiate()
 			print("SMOKE OK: instantiated ", path)

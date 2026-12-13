@@ -65,7 +65,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	rookie.title = "The Eager Rookie"
 	rookie.description = "Fresh out of wrestling school. Full of heart, short on experience."
 	rookie.tier = 1
-	rookie.max_condition = 38
+	rookie.max_condition = 50
 	rookie.max_stamina = 2
 	rookie.ai_style = "balanced"
 	rookie.color = Color("#7fb3d5")
@@ -87,7 +87,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	jobber.title = "The Perennial Underdog"
 	jobber.description = "He's lost 200 matches. But tonight... probably 201."
 	jobber.tier = 1
-	jobber.max_condition = 34
+	jobber.max_condition = 47
 	jobber.max_stamina = 2
 	jobber.ai_style = "balanced"
 	jobber.color = Color("#aab7b8")
@@ -110,7 +110,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	brawler.title = "The Southside Brawler"
 	brawler.description = "A tough-as-nails bar fighter who hits hard and doesn't go down easy."
 	brawler.tier = 2
-	brawler.max_condition = 55
+	brawler.max_condition = 65
 	brawler.max_stamina = 2
 	brawler.ai_style = "aggressive"
 	brawler.color = Color("#cd6155")
@@ -133,7 +133,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	luchador.title = "The Masked Menace"
 	luchador.description = "A masked high-flyer whose speed and aerial attacks dazzle the crowd."
 	luchador.tier = 2
-	luchador.max_condition = 45
+	luchador.max_condition = 61
 	luchador.max_stamina = 3
 	luchador.ai_style = "aerial"
 	luchador.color = Color("#5dade2")
@@ -156,7 +156,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	technician.title = "The IRS (I Really Stretch)"
 	technician.description = "A methodical technician who takes opponents apart piece by piece. No wasted motion."
 	technician.tier = 2
-	technician.max_condition = 52
+	technician.max_condition = 62
 	technician.max_stamina = 2
 	technician.ai_style = "technical"
 	technician.color = Color("#7dcea0")
@@ -180,7 +180,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	chainsaw.title = "The Hardcore Icon"
 	chainsaw.description = "A hardcore legend who brings chaos, weapons, and zero regard for the rules."
 	chainsaw.tier = 3
-	chainsaw.max_condition = 65
+	chainsaw.max_condition = 79
 	chainsaw.max_stamina = 2
 	chainsaw.ai_style = "aggressive"
 	chainsaw.color = Color("#a04040")
@@ -203,7 +203,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	golden.title = "The Chosen One"
 	golden.description = "A cocky, gifted prodigy who thinks the championship is his birthright. Infuriatingly good."
 	golden.tier = 3
-	golden.max_condition = 58
+	golden.max_condition = 75
 	golden.max_stamina = 3
 	golden.ai_style = "dirty"
 	golden.color = Color("#f4d03f")
@@ -216,10 +216,8 @@ static func get_all_enemies() -> Array[EnemyData]:
 		make_move("Eye Poke", "Dirty", 3, 0, 1, -5, 2, 0, false, 0, 0, 0, false, false, 6, 0, 8, "While the ref's back is turned."),
 		make_move("Rope-Leverage Choke", "Dirty", 7, 0, 1, -5, 0, 0, false, 1, 0, 0, false, false, 6, 0, 8, "Uses the five count. All of it."),
 		make_move("Showboat", "Psychology", 0, 4, 2, 15, 0, 0, false, 0, 0, 0, false, false, 6, 0, 7, "Poses for the cameras."),
-		make_move(" arrogant Cover", "Special", 0, 0, 0, -5, 0, 0, false, 0, 0, 0, true, false, 6, 0, 5, "A cocky one-foot pin."),
+		make_move("Arrogant Cover", "Special", 0, 0, 0, -5, 0, 0, false, 0, 0, 0, true, false, 6, 0, 5, "A cocky one-foot pin."),
 	]
-	# Fix the name (space typo)
-	golden.moves[5]["name"] = "Arrogant Cover"
 	list.append(golden)
 
 	# --- TIER 4: CHAMPION ---
@@ -229,7 +227,7 @@ static func get_all_enemies() -> Array[EnemyData]:
 	champ.title = "World Heavyweight Champion"
 	champ.description = "The long-reigning champion. Bigger, stronger, smarter, meaner. Everyone falls."
 	champ.tier = 4
-	champ.max_condition = 80
+	champ.max_condition = 98
 	champ.max_stamina = 3
 	champ.ai_style = "powerhouse"
 	champ.color = Color("#f2c94c")
@@ -247,4 +245,23 @@ static func get_all_enemies() -> Array[EnemyData]:
 	]
 	list.append(champ)
 
+	# Additional opponents mix techniques from different schools.
+	for profile in [
+		["quinn", "QUICKSTEP QUINN", "The Counterpuncher", 1, 49, "technical", [jobber.moves[1], rookie.moves[1], rookie.moves[2], rookie.moves[3], jobber.moves[4]]],
+		["north", "NORTH STAR", "The Comeback Kid", 2, 64, "balanced", [brawler.moves[1], luchador.moves[2], brawler.moves[3], technician.moves[2], luchador.moves[5], brawler.moves[5]]],
+		["velvet", "VELVET VIPER", "The Submission Queen", 3, 78, "technical", [technician.moves[0], technician.moves[2], golden.moves[1], chainsaw.moves[4], technician.moves[5]]],
+		["ace", "ACE ATLAS", "King of Flight", 3, 74, "aerial", [luchador.moves[0], luchador.moves[3], golden.moves[0], luchador.moves[5], luchador.moves[4]]],
+	]:
+		var rival := EnemyData.new()
+		rival.id = profile[0]
+		rival.display_name = profile[1]
+		rival.title = profile[2]
+		rival.tier = profile[3]
+		rival.max_condition = profile[4]
+		rival.ai_style = profile[5]
+		rival.moves.assign(profile[6])
+		rival.description = "Watch for " + rival.moves[0].name + " and " + rival.moves[1].name + "."
+		rival.taunt_line = "Bring your best."
+		rival.color = Color("#db96ef") if rival.ai_style == "technical" else Color("#82d4ca")
+		list.append(rival)
 	return list

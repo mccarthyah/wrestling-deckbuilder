@@ -146,7 +146,7 @@ func _build_ui() -> void:
 	_action_body.bbcode_enabled = true
 	_action_body.fit_content = true
 	_action_body.scroll_active = false
-	_action_body.custom_minimum_size = Vector2(0, 180)
+	_action_body.custom_minimum_size = Vector2(0, 96)
 	_action_body.add_theme_font_size_override("normal_font_size", 16)
 	_action_body.add_theme_color_override("default_color", Color("#e6ddd0"))
 	_action_panel.add_child(_action_body)
@@ -167,6 +167,10 @@ func _build_ui() -> void:
 	_style_secondary_button(deck_btn)
 	deck_btn.pressed.connect(_show_deck_popup)
 	bottom_row.add_child(deck_btn)
+	var menu := _make_primary_button("MAIN MENU")
+	menu.custom_minimum_size = Vector2(160,40)
+	menu.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	bottom_row.add_child(menu)
 
 
 func _refresh() -> void:
@@ -183,6 +187,7 @@ func _refresh() -> void:
 		GameState.total_pins,
 	]
 
+	_status_label.text += "\nSeed %d    Gear %s   %s" % [GameState.run_seed,", ".join(GameState.gear) if GameState.gear else "None",GameState.save_error]
 	# Map nodes
 	for child in _node_list.get_children():
 		child.queue_free()
@@ -191,6 +196,8 @@ func _refresh() -> void:
 		var node: Dictionary = GameState.run_nodes[i]
 		var row := _make_node_row(i, node)
 		_node_list.add_child(row)
+		if i == GameState.current_node_index:
+			_node_list.get_parent().call_deferred("ensure_control_visible",row)
 
 	# Action panel
 	_refresh_action_panel()
@@ -266,6 +273,7 @@ func _make_node_row(index: int, node: Dictionary) -> PanelContainer:
 	v.add_child(line1)
 
 	var line2 := Label.new()
+	line2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line2.add_theme_font_size_override("font_size", 13)
 	line2.add_theme_color_override("font_color", Color("#b8b0a4") if is_current else Color("#7e7872"))
 	if type_text == "match":
@@ -313,17 +321,18 @@ func _refresh_action_panel() -> void:
 		return
 
 	var type_text := str(node.get("type", ""))
+	var rule := str(node.get("rules","Standard"))
 	match type_text:
 		"match":
 			var e := EnemyData.get_enemy(str(node.get("enemy_id", "")))
 			_action_title.text = "NEXT MATCH"
-			_action_body.text = _format_enemy_preview(e, str(node.get("label", "Match")))
+			_action_body.text = _format_enemy_preview(e, str(node.get("label", "Match"))) + "\n" + GameState.RULES[rule]
 			var btn := _make_primary_button("ENTER THE RING")
 			btn.pressed.connect(func(): _start_match(e.id))
 			_action_buttons.add_child(btn)
 		"match_choice":
 			_action_title.text = "CHOOSE YOUR OPPONENT"
-			_action_body.text = "[b]The promoter gives you options.[/b] Pick who you want to face. Both lead to the next locker room."
+			_action_body.text = "[b]%s[/b]   %s" % [node.label,GameState.RULES[rule]]
 			var ids: Array = node.get("enemy_ids", [])
 			for eid in ids:
 				var e := EnemyData.get_enemy(str(eid))
@@ -332,7 +341,7 @@ func _refresh_action_panel() -> void:
 				btn.pressed.connect(func(): _start_match(e.id))
 				_action_buttons.add_child(btn)
 				var sub := Label.new()
-				sub.text = "%s  |  Condition: %d  |  %s" % [e.title, e.max_condition, e.description]
+				sub.text = "%s  |  Condition: %d  |  %s" % [e.title, GameState.opponent_condition(e), e.description]
 				sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				sub.add_theme_font_size_override("font_size", 13)
 				sub.add_theme_color_override("font_color", Color("#b8b0a4"))
@@ -357,7 +366,7 @@ func _format_enemy_preview(e: EnemyData, label: String) -> String:
 		e.display_name,
 		e.title,
 		e.description,
-		e.max_condition,
+		GameState.opponent_condition(e),
 		e.ai_style.capitalize(),
 		e.taunt_line,
 	]

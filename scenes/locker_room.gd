@@ -6,14 +6,14 @@ var _step_body: RichTextLabel
 var _options_container: VBoxContainer
 var _continue_btn: Button
 
-var _step: String = "recovery" # recovery -> reward -> manager -> done
-var _rng := RandomNumberGenerator.new()
+var _step: String = "recovery"
+var _scroll: ScrollContainer
 var _reward_cards: Array[CardData] = []
 var _big_heal: bool = false
+var _choices: Array[String] = []
 
 
 func _ready() -> void:
-	_rng.randomize()
 	var node := GameState.get_current_node()
 	_big_heal = bool(node.get("big_heal", false))
 	_build_ui()
@@ -45,7 +45,7 @@ func _build_ui() -> void:
 	add_child(margin)
 
 	var root_v := VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 16)
+	root_v.add_theme_constant_override("separation", 9)
 	margin.add_child(root_v)
 
 	var eyebrow := Label.new()
@@ -81,7 +81,7 @@ func _build_ui() -> void:
 	_step_body.bbcode_enabled = true
 	_step_body.fit_content = true
 	_step_body.scroll_active = false
-	_step_body.custom_minimum_size = Vector2(0, 50)
+	_step_body.custom_minimum_size = Vector2(0, 30)
 	_step_body.add_theme_font_size_override("normal_font_size", 16)
 	_step_body.add_theme_color_override("default_color", Color("#e6ddd0"))
 	root_v.add_child(_step_body)
@@ -89,7 +89,12 @@ func _build_ui() -> void:
 	_options_container = VBoxContainer.new()
 	_options_container.add_theme_constant_override("separation", 10)
 	_options_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_v.add_child(_options_container)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_v.add_child(_scroll)
+	_options_container.size_flags_horizontal = SIZE_EXPAND_FILL
+	_scroll.add_child(_options_container)
 
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 12)
@@ -119,7 +124,9 @@ func _refresh_status() -> void:
 
 
 func _clear_options() -> void:
+	_scroll.scroll_vertical = 0
 	for child in _options_container.get_children():
+		_options_container.remove_child(child)
 		child.queue_free()
 
 
@@ -133,8 +140,9 @@ func _show_recovery_step() -> void:
 
 	var rest_btn := _make_option_button("Rest (Heal %d condition)" % heal_amt, "Tape up, breathe, drink water. The classic.")
 	rest_btn.pressed.connect(func():
+		var before := GameState.current_condition
 		GameState.heal_player(heal_amt)
-		_log_choice("You rested and recovered %d condition." % heal_amt)
+		_log_choice("You rested and recovered %d condition." % (GameState.current_condition - before))
 		_refresh_status()
 		_show_reward_step()
 	)
@@ -152,7 +160,7 @@ func _show_recovery_step() -> void:
 
 	var study_btn := _make_option_button("Study Tape (+10 Crowd Heat next match)", "Watch footage and plan your spots. Start the next match hotter.")
 	study_btn.pressed.connect(func():
-		GameState.bonus_start_heat += 10
+		GameState.next_heat = 10
 		_log_choice("You studied tape. You'll start the next match with +10 Crowd Heat.")
 		_refresh_status()
 		_show_reward_step()
@@ -163,12 +171,12 @@ func _show_recovery_step() -> void:
 func _show_reward_step() -> void:
 	_step = "reward"
 	_clear_options()
-	_step_title.text = "ADD A MOVE"
-	_step_body.text = "Pick [b]one[/b] card to add to your deck. Or skip."
+	_step_title.text = "BUILD YOUR DECK"
+	_step_body.text = "Draft one move, refine your deck or skip. Two copies per move at most."
 
 	var w := GameState.selected_wrestler
 	var archetype := w.archetype if w else ""
-	_reward_cards = CardDB.get_random_rewards(3, archetype, _rng)
+	_reward_cards = CardDB.get_random_rewards(3, archetype, GameState.stream("draft"), int(GameState.get_current_node().tier), GameState.deck)
 
 	for card in _reward_cards:
 		var btn := _make_card_reward_button(card)
@@ -180,6 +188,9 @@ func _show_reward_step() -> void:
 		)
 		_options_container.add_child(btn)
 
+	var refine := _make_option_button("Refine your deck", "Upgrade a move or cut one instead of drafting.")
+	refine.pressed.connect(_refine)
+	_options_container.add_child(refine)
 	var skip := _make_option_button("Skip", "Keep your deck lean.")
 	skip.pressed.connect(func():
 		_log_choice("You skipped the card reward.")
@@ -189,14 +200,13 @@ func _show_reward_step() -> void:
 
 
 func _show_manager_or_done() -> void:
-	# Manager offer only once (if no manager) and only after the first locker room (current node index is 1 or 3 etc)
 	if GameState.manager_name == "":
 		var node := GameState.get_current_node()
 		# Offer manager at tier 1 or 2 locker rooms
 		if int(node.get("tier", 1)) <= 2:
 			_show_manager_step()
 			return
-	_show_done_step()
+	_equipment()
 
 
 func _show_manager_step() -> void:
@@ -211,39 +221,111 @@ func _show_manager_step() -> void:
 			GameState.apply_manager(opt)
 			_log_choice("Hired %s as your manager." % str(opt["name"]))
 			_refresh_status()
-			_show_done_step()
+			_equipment()
 		)
 		_options_container.add_child(btn)
 
 	var skip := _make_option_button("Go solo", "No manager. Just you and the ring.")
 	skip.pressed.connect(func():
 		_log_choice("No manager. You're doing this your way.")
-		_show_done_step()
+		_equipment()
 	)
 	_options_container.add_child(skip)
 
 
+func _refine() -> void:
+	_clear_options()
+	_step_title.text = "REFINE YOUR DECK"
+	_step_body.text = "Choose a move. Signature moves and finishers can be upgraded. Keep at least eight cards."
+	var back := _make_option_button("Back", "Return to the same three picks.")
+	back.pressed.connect(_show_reward_step)
+	_options_container.add_child(back)
+	for i in GameState.deck.size():
+		var c := GameState.deck[i]
+		if c.is_pin or (c.upgrade != "" and not _can_cut(c)):
+			continue
+		var btn := _make_card_reward_button(c)
+		btn.pressed.connect(_edit_card.bind(i))
+		_options_container.add_child(btn)
+
+
+func _can_cut(c: CardData) -> bool:
+	return GameState.deck.size() > 8 and not (c.is_signature or c.is_finisher or c.is_pin)
+
+
+func _edit_card(index: int) -> void:
+	_clear_options()
+	var c := GameState.deck[index]
+	_step_title.text = c.card_name
+	_step_body.text = c.description
+	for path in ["Power","Flow"]:
+		var next := c.upgraded(path)
+		if next:
+			var btn := _make_option_button(path, next.description)
+			btn.pressed.connect(func():
+				GameState.deck[index] = next
+				_log_choice(c.card_name + " upgraded with " + path + ".")
+				_show_manager_or_done()
+			)
+			_options_container.add_child(btn)
+	if _can_cut(c):
+		var cut := _make_option_button("Cut this copy", "Remove " + c.card_name + " for this career.")
+		cut.pressed.connect(func():
+			GameState.remove_card_from_deck(index)
+			_log_choice("Removed " + c.card_name + ".")
+			_show_manager_or_done()
+		)
+		_options_container.add_child(cut)
+	var back := _make_option_button("Back", "Choose another move.")
+	back.pressed.connect(_refine)
+	_options_container.add_child(back)
+
+
+func _equipment() -> void:
+	if GameState.matches_won not in [3,7]:
+		_show_done_step()
+		return
+	_clear_options()
+	_step_title.text = "GEAR"
+	_step_body.text = "Choose one permanent bonus for this run."
+	var items := {"Pads":"Start each match with 5 Block.","Boots":"Strikes deal +1 damage.","Tape":"Holds deal +2 damage."}
+	for item in items:
+		if item in GameState.gear:
+			continue
+		var option := _make_option_button(item,items[item])
+		option.pressed.connect(func():
+			GameState.gear.append(item)
+			_log_choice("Equipped " + item + ".")
+			_show_done_step()
+		)
+		_options_container.add_child(option)
+
+
 func _show_done_step() -> void:
+	_refresh_status()
+	GameState.pending_rewards = false
 	_step = "done"
 	_clear_options()
 	_step_title.text = "READY"
-	_step_body.text = "You're patched up and ready for the next fight."
+	_step_body.text = "\n".join(_choices)
 	_continue_btn.visible = true
 
 
 func _log_choice(text: String) -> void:
-	# Show as a small label in options area briefly by moving to next step which clears
-	print(text)
+	_choices.append(text)
 
 
 func _on_continue() -> void:
+	if _step != "done": return
+	_step = "leaving"
 	GameState.advance_node()
+	GameState.checkpoint()
 	get_tree().change_scene_to_file("res://scenes/run_map.tscn")
 
 
 func _make_option_button(title: String, desc: String) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(760, 64)
+	btn.custom_minimum_size = Vector2(760, 54)
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.text = "  %s\n  %s" % [title, desc]
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -282,10 +364,9 @@ func _make_option_button(title: String, desc: String) -> Button:
 
 func _make_card_reward_button(card: CardData) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(760, 76)
+	btn.custom_minimum_size = Vector2(760, 58)
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var type_color := card.get_type_color().to_html(false)
-	btn.text = "  [%s] %s  (%d STA)\n  %s" % [card.type, card.card_name, card.cost, card.description]
+	btn.text = "  [%s] %s  (%d STA)   %s   %s\n  %s" % [card.type, card.card_name, card.cost, card.rarity.to_upper(), card.target, card.description]
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.add_theme_font_size_override("font_size", 16)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

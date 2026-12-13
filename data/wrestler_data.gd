@@ -41,7 +41,7 @@ static func get_playable_wrestlers() -> Array[WrestlerData]:
 	high_flyer.archetype = "high_flyer"
 	high_flyer.tagline = "Gravity Is Just a Suggestion"
 	high_flyer.description = "A daredevil aerial artist who builds momentum fast and pops the crowd. Fragile, but explosive."
-	high_flyer.max_condition = 52
+	high_flyer.max_condition = 50
 	high_flyer.max_stamina = 3
 	high_flyer.starting_momentum = 1
 	high_flyer.starting_heat = 20
@@ -57,7 +57,7 @@ static func get_playable_wrestlers() -> Array[WrestlerData]:
 	technician.archetype = "technician"
 	technician.tagline = "Every Hold Has a Counter"
 	technician.description = "A mat wizard who controls the pace with submissions, reversals, and efficient chains. Wins by outsmarting opponents."
-	technician.max_condition = 62
+	technician.max_condition = 56
 	technician.max_stamina = 3
 	technician.starting_momentum = 0
 	technician.starting_heat = 10

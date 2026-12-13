@@ -1,6 +1,7 @@
 extends Control
 
 var _how_to_panel: PanelContainer
+var _seed: LineEdit
 
 
 func _ready() -> void:
@@ -51,24 +52,31 @@ func _build_ui() -> void:
 	accent2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(accent2)
 
+	var belt := preload("res://scenes/belt.gd").new()
+	add_child(belt)
+	belt.anchor_left = 0.55
+	belt.anchor_right = 0.97
+	belt.anchor_top = 0.12
+	belt.anchor_bottom = 0.85
+
 	# Main layout
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 90)
 	margin.add_theme_constant_override("margin_right", 90)
-	margin.add_theme_constant_override("margin_top", 70)
+	margin.add_theme_constant_override("margin_top", 40)
 	margin.add_theme_constant_override("margin_bottom", 40)
 	add_child(margin)
 
 	var vbox := VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 18)
+	vbox.add_theme_constant_override("separation", 10)
 	margin.add_child(vbox)
 
 	# Top spacer
 	var top_spacer := Control.new()
-	top_spacer.custom_minimum_size = Vector2(0, 30)
+	top_spacer.custom_minimum_size = Vector2(0, 8)
 	vbox.add_child(top_spacer)
 
 	# Eyebrow
@@ -94,18 +102,36 @@ func _build_ui() -> void:
 	vbox.add_child(subtitle)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 30)
+	spacer.custom_minimum_size = Vector2(0, 8)
 	vbox.add_child(spacer)
 
 	# Buttons
 	var button_row := VBoxContainer.new()
-	button_row.add_theme_constant_override("separation", 14)
+	button_row.add_theme_constant_override("separation", 8)
 	button_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	vbox.add_child(button_row)
 
+	if GameState.load_checkpoint():
+		var resume := _make_menu_button("CONTINUE CAREER", Color("#8bcb6e"))
+		resume.pressed.connect(func():
+			if GameState.load_checkpoint(true):
+				get_tree().change_scene_to_file("res://scenes/run_map.tscn")
+		)
+		button_row.add_child(resume)
 	var new_run_btn := _make_menu_button("NEW RUN", Color("#f2c94c"))
 	new_run_btn.pressed.connect(_on_new_run)
 	button_row.add_child(new_run_btn)
+	if GameState.best_wins == GameState.MATCH_COUNT:
+		var gold := CheckButton.new()
+		gold.text = "Champion colours"
+		gold.button_pressed = GameState.gold_attire
+		gold.toggled.connect(func(active: bool): GameState.gold_attire = active)
+		button_row.add_child(gold)
+	_seed = LineEdit.new()
+	_seed.placeholder_text = "Optional seed (0 to 4294967295)"
+	_seed.max_length = 10
+	_seed.custom_minimum_size = Vector2(340,36)
+	button_row.add_child(_seed)
 
 	var how_btn := _make_menu_button("HOW TO PLAY", Color("#e8e0d5"))
 	how_btn.pressed.connect(_on_how_to_play)
@@ -122,7 +148,7 @@ func _build_ui() -> void:
 
 	# Footer
 	var footer := Label.new()
-	footer.text = "5 systems. 1 ring. No scripted finishes.  |  Godot 4.7.2 stable"
+	footer.text = "10 bouts   /   1 belt     •     Best career   %d wins     •     Starting a career replaces your checkpoint." % GameState.best_wins
 	footer.add_theme_font_size_override("font_size", 13)
 	footer.add_theme_color_override("font_color", Color("#7a746d"))
 	vbox.add_child(footer)
@@ -217,40 +243,37 @@ func _build_how_to_panel() -> void:
 	body.fit_content = true
 	body.scroll_active = false
 	body.custom_minimum_size = Vector2(780, 380)
-	body.add_theme_font_size_override("normal_font_size", 17)
+	body.add_theme_font_size_override("normal_font_size", 16)
 	body.add_theme_color_override("default_color", Color("#e6ddd0"))
 	body.text = """[b]WIN THE CROWD. WIN THE MATCH. TAKE THE BELT.[/b]
 
-You are a pro wrestler climbing the card in a roguelike career run. Each match is a deck-building battle.
+Read the opponent’s next move. Play up to 3 Stamina from five cards. End Turn discards your hand and refreshes Stamina. Reserve a reversal and its cost to defend at the bell.
 
-[b]THE 5 SYSTEMS[/b]
-• [color=#7fd4ff]Stamina[/color] — Your energy each turn. Spend it to play cards.
-• [color=#f2a6a6]Condition[/color] — Your body. If it hits 0, you're knocked out.
-• [color=#f2c94c]Momentum[/color] — Build it with big moves. You need it to hit [b]Finishers[/b].
-• [color=#ffd36a]Crowd Heat[/color] — Work the crowd. High heat powers up your offense.
-• [color=#d4a8ff]Pin Vulnerability[/color] — Worn-down opponents are easier to pin.
+[b]MAKE THE COVER[/b]
+Wear down Condition to win by knockout. Downed and Exposed improve your pin chances. Finishers spend Momentum and open a free cover before your next move. One attempt per turn. Kickouts build Heat.
 
-[b]HOW TO WIN A MATCH[/b]
-• Drop your opponent's condition, then play [b]Go for the Pin![/b]
-• Build [b]Momentum[/b], hit your [b]Signature[/b] / [b]Finisher[/b], then cover for the 1-2-3.
-• [b]Submissions[/b] hurt even more when the target is vulnerable or downed.
-• Big moments create [b]near falls[/b] — don't panic, keep the pressure on.
+[b]WORK A HOLD[/b]
+Attack the same body part twice to improve submissions. Holds can make a rival tap at 20% Condition, or 35% under Technical rules. Repeated targeting adds 8 percentage points. High Heat boosts damage at 50 and 80.
+
+[b]WORK THE CROWD[/b]
+Vary moves, chain combos and create near falls to earn stars and extra recovery. Three referee warnings cost the match outside No DQ bouts.
 
 [b]BETWEEN MATCHES[/b]
-• Visit the Locker Room to heal, pick new cards, and hire a manager.
-• Build a deck that fits your wrestler: Powerhouse, High Flyer, Technician, or Heel.
-
-[b]TIP[/b]
-A finisher without a follow-up pin is just a highlight reel. A finisher into a pin is a championship."""
+Recover, draft, cut or upgrade a move. Hire a manager and earn gear. Careers autosave at the map. A resumed match restarts from its opening bell."""
 	v.add_child(body)
 
-	var close_btn := _make_menu_button("BACK TO THE LOCKER ROOM", Color("#f2c94c"))
+	var close_btn := _make_menu_button("BACK TO MENU", Color("#f2c94c"))
 	close_btn.pressed.connect(func(): _how_to_panel.visible = false)
 	v.add_child(close_btn)
 
 
 func _on_new_run() -> void:
+	if _seed.text != "" and (not _seed.text.is_valid_int() or int(_seed.text) < 0 or int(_seed.text) > 4294967295):
+		_seed.text = ""
+		_seed.placeholder_text = "Enter digits from 0 to 4294967295"
+		return
 	GameState.reset_all()
+	GameState.chosen_seed = -1 if _seed.text == "" else int(_seed.text)
 	get_tree().change_scene_to_file("res://scenes/wrestler_select.tscn")
 
 

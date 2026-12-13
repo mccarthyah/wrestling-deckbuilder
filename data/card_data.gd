@@ -49,6 +49,9 @@ extends Resource
 @export var finisher_threshold: int = 7
 @export var draw_type: String = "" # if set, draw a card of this type from deck
 @export var copy_next_attack: bool = false
+@export var upgrade: String = ""
+@export var target: String = ""
+@export var position: String = ""
 @export var flavor_text: String = ""
 
 func clone_card() -> CardData:
@@ -103,3 +106,25 @@ func get_type_icon() -> String:
 			return "SPC"
 		_:
 			return "???"
+
+func upgraded(path: String) -> CardData:
+	if upgrade != "" or path not in ["Power", "Flow"] or is_pin:
+		return null
+	var c := clone_card()
+	c.upgrade = path
+	c.card_name += " +"
+	if path == "Power":
+		if damage > 0:
+			c.damage += 2
+			c.description += " +2 damage."
+		else:
+			c.block += 4
+			c.description += " +4 Block."
+	elif is_finisher:
+		c.finisher_threshold -= 1
+		c.description = c.description.replace("Requires %d" % finisher_threshold, "Requires %d" % c.finisher_threshold)
+	else:
+		c.momentum_gain += 1
+		c.heat_gain += 6
+		c.description += " +1 Momentum, +6 Heat."
+	return c

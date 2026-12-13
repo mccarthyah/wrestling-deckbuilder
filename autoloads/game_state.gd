@@ -2,7 +2,26 @@ extends Node
 
 signal run_state_changed
 
-const STARTING_CONDITION_BONUS := 0
+const MATCH_COUNT := 10
+const RULES := {
+	"Standard": "Win by pin, submission or KO.",
+	"No DQ": "Dirty moves are legal. No referee penalties.",
+	"Technical": "Holds can force a tap at 35% condition instead of 20%.",
+	"Falls Anywhere": "Covers gain 10 points. Ropes and ringside cannot break the count.",
+	"Strong Style": "Both sides deal 2 more damage on hits.",
+	"Championship": "The champion starts with 3 Momentum. Take the belt!",
+}
+var chosen_seed := -1
+var run_seed := 0
+var next_heat := 0
+var gear: Array[String] = []
+var submissions := 0
+var stars := 0
+var last_rating := 0
+var best_wins := 0
+var muted := false
+var gold_attire := false
+
 
 var selected_wrestler: WrestlerData = null
 var deck: Array[CardData] = []
@@ -17,7 +36,6 @@ var current_node_index: int = 0
 var run_nodes: Array[Dictionary] = []
 var current_enemy: EnemyData = null
 var matches_won: int = 0
-var last_reward_cards: Array[CardData] = []
 var pending_rewards: bool = false
 var last_match_was_win: bool = false
 var last_match_pin: bool = false
@@ -25,7 +43,7 @@ var last_match_flavor: String = ""
 
 # Between-match modifiers (managers/perks-lite)
 var manager_name: String = ""
-var manager_bonus: String = "" # "momentum", "heal", "heat", "stamina"
+var manager_bonus: String = ""
 var bonus_max_stamina: int = 0
 var bonus_start_momentum: int = 0
 var bonus_start_heat: int = 0
@@ -37,6 +55,11 @@ var total_matches: int = 0
 
 
 func reset_all() -> void:
+	next_heat = 0
+	gear.clear()
+	submissions = 0
+	stars = 0
+	last_rating = 0
 	selected_wrestler = null
 	deck.clear()
 	max_condition = 60
@@ -48,7 +71,6 @@ func reset_all() -> void:
 	run_nodes.clear()
 	current_enemy = null
 	matches_won = 0
-	last_reward_cards.clear()
 	pending_rewards = false
 	last_match_was_win = false
 	last_match_pin = false
@@ -63,8 +85,9 @@ func reset_all() -> void:
 	total_matches = 0
 
 
-func start_new_run(wrestler: WrestlerData) -> void:
+func start_new_run(wrestler: WrestlerData, seed_value: int = -1) -> void:
 	reset_all()
+	run_seed = seed_value if seed_value >= 0 else randi()
 	selected_wrestler = wrestler
 	max_condition = wrestler.max_condition
 	current_condition = max_condition
@@ -92,77 +115,33 @@ func start_new_run(wrestler: WrestlerData) -> void:
 	run_state_changed.emit()
 
 
+func stream(channel: String, index := -1) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, channel, current_node_index if index < 0 else index])
+	return rng
+
+
 func _build_run_map() -> void:
 	run_nodes.clear()
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-
-	# Node 0: opener (tier 1) - random of 2
-	var t1 := EnemyData.get_enemies_for_tier(1)
-	t1.shuffle()
-	run_nodes.append({
-		"type": "match",
-		"label": "Opening Match",
-		"enemy_id": t1[0].id,
-		"tier": 1,
-	})
-
-	# Node 1: locker room
-	run_nodes.append({
-		"type": "locker_room",
-		"label": "Locker Room",
-		"tier": 1,
-	})
-
-	# Node 2: midcard choice (tier 2)
-	var t2 := EnemyData.get_enemies_for_tier(2)
-	t2.shuffle()
-	var t2_options: Array[String] = []
-	for e in t2:
-		t2_options.append(e.id)
-	run_nodes.append({
-		"type": "match_choice",
-		"label": "Midcard Match",
-		"enemy_ids": t2_options.slice(0, min(2, t2_options.size())),
-		"tier": 2,
-	})
-
-	# Node 3: locker room
-	run_nodes.append({
-		"type": "locker_room",
-		"label": "Locker Room",
-		"tier": 2,
-	})
-
-	# Node 4: main event (tier 3) - choice
-	var t3 := EnemyData.get_enemies_for_tier(3)
-	t3.shuffle()
-	var t3_options: Array[String] = []
-	for e in t3:
-		t3_options.append(e.id)
-	run_nodes.append({
-		"type": "match_choice",
-		"label": "Main Event",
-		"enemy_ids": t3_options.slice(0, min(2, t3_options.size())),
-		"tier": 3,
-	})
-
-	# Node 5: locker room (big)
-	run_nodes.append({
-		"type": "locker_room",
-		"label": "Championship Locker Room",
-		"tier": 3,
-		"big_heal": true,
-	})
-
-	# Node 6: champion
-	var t4 := EnemyData.get_enemies_for_tier(4)
-	run_nodes.append({
-		"type": "match",
-		"label": "Championship Match",
-		"enemy_id": t4[0].id if t4.size() > 0 else "the_immortal",
-		"tier": 4,
-	})
+	var formats := ["Standard", "Technical", "No DQ", "Standard", "Falls Anywhere",
+		"Strong Style", "Technical", "No DQ", "Falls Anywhere", "Championship"]
+	var rng := stream("map", 0)
+	var previous := ""
+	for i in MATCH_COUNT:
+		var tier := int([1,1,2,2,2,3,3,3,3,4][i])
+		var pool := EnemyData.get_enemies_for_tier(tier)
+		CardDB.shuffle(pool, rng)
+		if pool[0].id == previous and pool.size() > 1:
+			pool.append(pool.pop_front())
+		previous = pool[0].id
+		var label := "Bout %02d   /   %s" % [i + 1, formats[i]]
+		var node := {"type":"match", "label":label, "tier":tier, "rules":formats[i], "enemy_id":previous}
+		if tier in [2, 3]:
+			node.type = "match_choice"
+			node.enemy_ids = [previous, pool[1].id]
+		run_nodes.append(node)
+		if i < MATCH_COUNT - 1:
+			run_nodes.append({"type":"locker_room","label":"Locker Room","tier":tier,"big_heal":i == MATCH_COUNT - 2})
 
 
 func get_current_node() -> Dictionary:
@@ -184,7 +163,13 @@ func set_current_enemy(enemy_id: String) -> void:
 	current_enemy = EnemyData.get_enemy(enemy_id)
 
 
-func apply_match_win(enemy: EnemyData, was_pin: bool) -> void:
+func apply_match_win(enemy: EnemyData, was_pin: bool, method := "", rating := 1) -> void:
+	last_match_flavor = method
+	last_rating = rating
+	stars += rating
+	if method == "Submission":
+		submissions += 1
+	next_heat = 0
 	matches_won += 1
 	total_matches += 1
 	last_match_was_win = true
@@ -193,9 +178,7 @@ func apply_match_win(enemy: EnemyData, was_pin: bool) -> void:
 		total_pins += 1
 	pending_rewards = true
 	# Small heal after win
-	var heal_amount := 6
-	if enemy.tier >= 3:
-		heal_amount = 10
+	var heal_amount := (5 if enemy.tier >= 3 else 4) + rating + (3 if manager_bonus == "recovery" else 0)
 	current_condition = mini(max_condition, current_condition + heal_amount)
 
 
@@ -209,6 +192,7 @@ func apply_match_loss() -> void:
 func add_card_to_deck(card: CardData) -> void:
 	if card:
 		deck.append(card.clone_card())
+		pending_rewards = false
 
 
 func remove_card_from_deck(index: int) -> void:
@@ -229,11 +213,11 @@ func get_deck_summary() -> Dictionary:
 
 
 func get_run_progress_text() -> String:
-	return "Match %d/%d won" % [matches_won, 4]
+	return "Match %d/%d won" % [matches_won, MATCH_COUNT]
 
 
 func get_manager_options() -> Array[Dictionary]:
-	return [
+	var options: Array[Dictionary] = [
 		{
 			"name": "Coach Iron",
 			"bonus": "heal",
@@ -249,10 +233,21 @@ func get_manager_options() -> Array[Dictionary]:
 			"bonus": "momentum",
 			"description": "A cunning manager. Start every match with +2 Momentum.",
 		},
+		{"name":"Doc Quinn","bonus":"recovery","description":"Recover 3 more condition after every win."},
+		{"name":"The Scout","bonus":"read","description":"Start each match with 8 Block."},
+		{"name":"Fast Eddie","bonus":"sprint","description":"Start turn one with 1 extra Stamina."},
+		{"name":"The Closer","bonus":"cover","description":"+8 percentage points to your pin attempts."},
+		{"name":"Maya Lock","bonus":"hold","description":"Submissions deal 3 extra damage."},
+		{"name":"The Showman","bonus":"show","description":"Signatures add 20 Heat."},
+		{"name":"Ringside Rita","bonus":"guard","description":"Reversals grant 3 extra Block."},
 	]
+	CardDB.shuffle(options, stream("managers"))
+	return options.slice(0, 3)
 
 
 func apply_manager(choice: Dictionary) -> void:
+	if manager_name != "":
+		return
 	manager_name = str(choice.get("name", ""))
 	manager_bonus = str(choice.get("bonus", ""))
 	match manager_bonus:
@@ -263,3 +258,78 @@ func apply_manager(choice: Dictionary) -> void:
 			bonus_start_heat += 15
 		"momentum":
 			bonus_start_momentum += 2
+
+func opponent_condition(rival: EnemyData) -> int:
+	return rival.max_condition + 3 * maxi(0, matches_won - 1)
+
+# Checkpoints are taken on entering the map. Retrying a node restores its
+# original choices and RNG streams, including the unspent Study Tape bonus.
+var save_path := "user://ropebreak_v1.json"
+var save_error := ""
+const FIELDS := ["current_node_index","matches_won","total_matches","current_condition",
+	"max_condition","bonus_start_momentum","bonus_start_heat","next_heat",
+	"manager_name","manager_bonus","total_damage_dealt","total_pins","submissions","stars"]
+
+func checkpoint() -> bool:
+	best_wins = maxi(best_wins, matches_won)
+	var data := {"version":1, "best":best_wins, "active":run_active, "gold":gold_attire}
+	if run_active:
+		data.wrestler = selected_wrestler.archetype
+		data.seed = run_seed
+		data.gear = gear
+		data.deck = []
+		for c in deck:
+			data.deck.append([c.id, c.upgrade])
+		for key in FIELDS:
+			data[key] = get(key)
+	save_error = ""
+	var file := FileAccess.open(save_path + ".new", FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(data))
+		file.flush()
+		var valid := file.get_error() == OK
+		file.close()
+		if valid and DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path + ".new"), ProjectSettings.globalize_path(save_path)) == OK:
+			return true
+	save_error = "Could not save the checkpoint."
+	return false
+
+
+func load_checkpoint(restore := false) -> bool:
+	if not FileAccess.file_exists(save_path):
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if not data is Dictionary or data.get("version") != 1:
+		return false
+	best_wins = clampi(int(data.get("best",0)),0,MATCH_COUNT)
+	gold_attire = best_wins == MATCH_COUNT and data.get("gold",false) == true
+	if not data.get("active",false) or not data.get("deck") is Array or not data.get("gear") is Array:
+		return false
+	if not data.get("wrestler") in ["heel","technician","high_flyer","powerhouse"] or not data.has("seed"):
+		return false
+	for key in FIELDS:
+		if not data.has(key) or typeof(data[key]) != typeof(get(key)) and not (get(key) is int and data[key] is float):
+			return false
+	if data.current_node_index < 0 or data.current_node_index >= MATCH_COUNT*2-1 or data.deck.size() < 8:
+		return false
+	var restored: Array[CardData] = []
+	for item in data.deck:
+		if not item is Array or item.size() != 2 or not CardDB.cards.has(item[0]) or not item[1] in ["","Flow","Power"]:
+			return false
+		var c := CardDB.get_card(item[0])
+		if item[1] != "":
+			c = c.upgraded(item[1])
+		if c == null:
+			return false
+		restored.append(c)
+	for piece in data.gear:
+		if piece not in ["Tape","Boots","Pads"]:
+			return false
+	if restore:
+		start_new_run(WrestlerData.get_by_archetype(data.wrestler), int(data.seed))
+		deck = restored
+		gear.assign(data.gear)
+		for key in FIELDS:
+			set(key, int(data[key]) if get(key) is int else data[key])
+		pending_rewards = get_current_node().type == "locker_room"
+	return true
