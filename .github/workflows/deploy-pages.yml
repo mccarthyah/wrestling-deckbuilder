@@ -3,7 +3,6 @@ name: Deploy web build to GitHub Pages
 on:
   push:
     branches:
-      - arena/4ea2325e-wrestling-deckbuilder
       - main
   workflow_dispatch:
 
