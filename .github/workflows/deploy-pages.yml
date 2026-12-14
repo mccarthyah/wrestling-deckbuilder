@@ -37,7 +37,7 @@ jobs:
           path: ${{ runner.temp }}/ropebreak
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/4ea2325e-wrestling-deckbuilder'
     needs: build
     permissions:
       contents: read
