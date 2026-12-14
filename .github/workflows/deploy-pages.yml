@@ -8,30 +8,48 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install matching engine and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: true
+      - name: Run gameplay and balance tests
+        shell: pwsh
+        run: ./tests/run.ps1 -Samples 200
+      - name: Export and verify the Web release
+        shell: pwsh
+        run: ./tests/build_web.ps1 -OutputPath "$env:RUNNER_TEMP/ropebreak"
+      - name: Upload the tested build
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/ropebreak
+
   deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Setup Pages
         uses: actions/configure-pages@v5
-
-      - name: Upload web build
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
 
       - name: Deploy to GitHub Pages
         id: deployment

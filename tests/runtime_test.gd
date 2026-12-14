@@ -2,7 +2,6 @@ extends SceneTree
 
 # Run through tests/run.ps1 -CheckRuntime on Windows. Check the real listener
 # and registry, then use the toolkit's in-process scene and input handlers.
-const Paths := preload("res://addons/godot_mcp_toolkit/registry/store/registry_paths.gd")
 var toolkit
 
 
@@ -34,13 +33,18 @@ func _init() -> void:
 		push_error("Runtime test requires an isolated user directory.")
 		quit(1)
 		return
-	toolkit = root.get_node("MCPRuntimeServer")
+	var paths = load("res://addons/godot_mcp_toolkit/registry/store/registry_paths.gd")
+	toolkit = root.get_node_or_null("MCPRuntimeServer")
+	if toolkit == null:
+		toolkit = load("res://addons/godot_mcp_toolkit/runtime/mcp_runtime_server.gd").new()
+		toolkit.name = "MCPRuntimeServer"
+		root.add_child(toolkit)
 	if toolkit._transport == null or not toolkit._transport.is_listening():
 		push_error("Godot MCP runtime listener unavailable.")
 		quit(1)
 		return
 	var port: int = toolkit._transport.get_bound_port()
-	var entry = JSON.parse_string(FileAccess.get_file_as_string(Paths.runtime_entry_file_path()))
+	var entry = JSON.parse_string(FileAccess.get_file_as_string(paths.runtime_entry_file_path()))
 	if not entry is Dictionary or entry.get("runtime_port") != port or entry.get("runtime_pid") != OS.get_process_id():
 		push_error("MCP registry does not identify this running game.")
 		quit(1)

@@ -107,6 +107,10 @@ func get_type_icon() -> String:
 		_:
 			return "???"
 
+func distracts_ref() -> bool:
+	return id in ["ref_distract", "distract_the_official"]
+
+
 func upgraded(path: String) -> CardData:
 	if upgrade != "" or path not in ["Power", "Flow"] or is_pin:
 		return null

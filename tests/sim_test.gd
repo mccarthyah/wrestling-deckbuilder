@@ -48,6 +48,7 @@ func check_match_layout(m) -> void:
 	b.turn = 10
 	b.cover = 51
 	var count := 0
+	var portraits := {}
 	for enemy in EnemyData.get_all_enemies():
 		b.enemy = enemy
 		for move in enemy.moves:
@@ -57,6 +58,9 @@ func check_match_layout(m) -> void:
 			var hand: Rect2 = m._hand_container.get_global_rect()
 			expect(root.get_visible_rect().encloses(hand), "Hand clipped for " + enemy.id + " / " + move.name)
 			count += 1
+		var face: AtlasTexture = m._portraits[1].texture
+		expect(face != null and not portraits.has(face.region), "Unique opponent portrait for " + enemy.id)
+		portraits[face.region] = true
 	print("Opponent move layouts checked: ", count)
 
 
@@ -79,6 +83,15 @@ func _init() -> void:
 			s._on_how_to_play()
 			await settle()
 			check_buttons(s)
+		if name == "wrestler_select":
+			var portraits := {}
+			for i in s._card_buttons.size():
+				click(s._card_buttons[i])
+				await settle()
+				var face: AtlasTexture = s._portrait.texture
+				expect(s._selected_index == i and face != null and not portraits.has(face.region), "Select wrestler " + str(i))
+				portraits[face.region] = true
+				check_buttons(s)
 		if name == "run_map":
 			gs.current_node_index = 12
 			s._refresh()

@@ -111,14 +111,25 @@ func _init() -> void:
 	b.threshold = b.hand[2].finisher_threshold
 	check(b.play(0) and b.required() == 4 and b.can_play(b.hand[1]),"Superkick stacks with Flow")
 	check(b.play(0) and b.required() == 6 and not b.events.has("Finisher ready!"),"An intervening play ends the discount")
-	b = fresh()
-	b.hand.assign(db.get_cards_by_ids(["ref_distract","eye_poke","cheap_shot"]))
-	b.warnings = 2
-	b.play(0)
-	b.play(0)
-	check(b.method == "" and not b.distracted, "First foul hidden")
-	b.play(0)
-	check(b.method == "Disqualification" and not b.won,"Third warning")
+	for distraction in ["ref_distract","distract_the_official"]:
+		b = fresh("heel",163)
+		b.hand.assign(db.get_cards_by_ids([distraction,"eye_poke","cheap_shot"]))
+		b.warnings = 2
+		check(b.play(0) and b.distracted, distraction + " distracts the referee")
+		check(b.play(0) and b.method == "" and not b.distracted and b.warnings == 2, "First foul hidden")
+		check(b.play(0) and b.method == "Disqualification" and not b.won,"Third warning")
+		b = fresh("heel")
+		b.hand.assign(db.get_cards_by_ids([distraction]))
+		b.play(0)
+		b.end_turn()
+		check(not b.distracted,"Distraction expires at end of turn")
+	for gain in [-10, 0, 10]:
+		b = fresh()
+		b.heat = 50
+		b.foe_weak = 1
+		b.intent = EnemyData.make_move("Showboat","Psychology",0,0,0,gain)
+		b.end_turn()
+		check(b.heat == {-10:46, 0:50, 10:48}[gain] and b.foe_weak == 0, "Heat and Weak on a non-damaging turn")
 	b = fresh()
 	b.rules = "No DQ"
 	b.hand.assign(db.get_cards_by_ids(["eye_poke"]))

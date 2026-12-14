@@ -17,16 +17,15 @@ Choose a wrestler and optionally enter a numeric seed on the title screen. The s
 
 ### Web (HTML5) build
 
-A web export is included in `docs/` (GitHub Pages-ready). To regenerate it:
+Install the Godot 4.7.2 export templates, then run from the project root in PowerShell.
 
-```bash
-godot --headless --path . --export-pack Web docs/index.pck
-# then copy the Godot 4.7.2 web runtime (index.js/index.wasm/worklet files) into docs/
+```powershell
+./tests/build_web.ps1 -Godot godot -OutputPath ./docs
 ```
 
-The checked-in `docs/` build was packaged with the Godot 4.7.2 stable web runtime and the project PCK exported from this repo.
+The script imports the game in an isolated directory, exports the full Web release and starts the packaged menu and match in headless Godot. It verifies the opening hand and both portrait sheets before copying the output. Serve the contents of `docs/` over HTTP for browser play.
 
-> Note: this repo keeps optional local MCP tooling wiring in `project.godot`/`.mcp.json` for development. If the `addons/godot_mcp_toolkit` addon is not installed locally, Godot may log missing-addon errors on boot; the game itself does not depend on it.
+On pushes to `main` the Pages workflow runs the tests and builds a fresh release. It uploads the verified output from the runner. The checked-in `docs/` copy is for local hosting.
 
 ## Road to the belt
 
@@ -35,7 +34,7 @@ Win ten bouts against a roster of twelve opponents. The final opponent is The Im
 - **Brickhouse Bruno** can spend all three Stamina on Powerbomb Symphony and cover for free.
 - **Sky Dancer** builds Heat quickly. Corner positioning adds four damage to aerial moves.
 - **The Professor** builds defence while setting up holds. Work the legs for the Sharpshooter.
-- **Dirty Danny Vice** can distract the referee before a foul. A third warning ends the run by disqualification.
+- **Dirty Danny Vice** can use Distract the Ref or Distract the Official to hide one foul during the same turn. A third warning ends the run by disqualification.
 
 Standard rules allow pins, submissions and knockouts. No DQ suspends warnings. Technical raises the tap threshold. Falls Anywhere improves covers and removes the ropes and ringside penalty. Strong Style adds two damage to hits by both wrestlers. In the Championship, The Immortal starts with three Momentum.
 
@@ -69,13 +68,14 @@ Pick one manager from a seeded shortlist of three drawn from ten. If you decline
 Cross-platform (headless Godot):
 
 ```bash
+godot --headless --path . --import
 godot --headless --path . --script res://tests/smoke_test.gd --quit-after 5000
 godot --headless --path . --script res://tests/rules_test.gd --quit-after 5000
 godot --headless --path . --script res://tests/sim_test.gd --quit-after 5000
 godot --headless --path . --script res://tests/career_test.gd --quit-after 5000 --fixed-fps 10
 ```
 
-Windows PowerShell runner (also runs balance unless skipped):
+The PowerShell runner also runs balance tests unless skipped.
 
 ```powershell
 .\tests\run.ps1 -Godot godot -Samples 200
@@ -83,17 +83,30 @@ Windows PowerShell runner (also runs balance unless skipped):
 
 Use the console executable's absolute path for `-Godot` if needed. On Windows the runner also looks for the extracted Godot 4.7.2 console executable in Downloads. Pass `-SkipBalance` for a fast check. Test saves and logs are isolated under `.godot`. The runner checks exit status, error logs and completion markers.
 
-### Godot MCP runtime check on Windows
+### Optional Godot MCP Toolkit on Windows
+
+A clean checkout runs without an add-on. For editor tools, install the toolkit under `addons/godot_mcp_toolkit` and enable it under **Project Settings > Plugins**. Godot can write the editor plugin and runtime autoload to `project.godot`. Keep those entries local. The web build strips them from its staging copy.
+
+For runtime inspection alone, put this in a local `override.cfg` with the toolkit installed. Remove the entry if you uninstall the toolkit.
+
+```ini
+[autoload]
+MCPRuntimeServer="*res://addons/godot_mcp_toolkit/runtime/mcp_runtime_server.gd"
+```
+
+Check the installed runtime with the following command.
 
 ```powershell
 .\tests\run.ps1 -CheckRuntime -SkipBalance
 ```
 
-The editor normally uses port 6550 and the running game starts looking for a free port at 6570. Leave automatic discovery enabled. Ordinary tests disable the runtime listener so they cannot take over the game's registration. The optional check uses a separate registry and save directory under `.godot/testdata` and restores the original environment when it exits.
+The editor looks for a free port from 6550 through 6560. The game searches from 6570 through 6585. Leave automatic discovery enabled. Ordinary tests disable the runtime listener so they cannot take over the game's registration. The optional check uses a separate registry and save directory under `.godot/testdata` and restores the original environment when it exits.
 
 The check verifies the listener's port and process ID against the toolkit registry. It then uses the toolkit inside Godot to resume a test career, choose Study Tape and verify the next match and checkpoint. The external WebSocket client connection is a separate check.
 
-The suite loads all scenes and tests card rules, replay and checkpoint recovery. At 1280 by 720 it checks every opponent move with stacked status effects, verifies the hand stays on-screen and checks for orphaned nodes. The career test sends mouse events through the viewport, scrolls deck choices into view and verifies each click reaches the intended button. Balance tests exercise 24,000 shuffles, 10,000 random turns, 1,000 opening turns per style and three policies per career seed.
+### Test coverage
+
+The suite loads all scenes and tests card rules, replay and checkpoint recovery. At 1280 by 720 it checks the four wrestler portraits, all twelve rival portraits and every opponent move with stacked status effects, verifies the hand stays on-screen and checks for orphaned nodes. The career test sends mouse events through the viewport, scrolls deck choices into view and verifies each click reaches the intended button. Balance tests exercise 24,000 shuffles, 10,000 random turns, 1,000 opening turns per style and three policies per career seed.
 
 1. Play free cards first, then prioritize damage per Stamina. Skip pins and development.
 2. Use free covers and consider ordinary pins from 50% odds. Skip development.

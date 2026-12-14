@@ -1169,4 +1169,6 @@ func _move(title: String, kind: String, cost: int, damage: int, target: String, 
 	for key in effects:
 		parts.append(text[key] % effects[key] if text.has(key) else ("Downed" if key == "apply_downed" else "Exhaust"))
 	data.description = ". ".join(parts) + "."
+	if data.id == "distract_the_official":
+		data.description += " Hide the next foul this turn."
 	_reg(data)

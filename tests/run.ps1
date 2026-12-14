@@ -19,7 +19,12 @@ try {
 	$env:LOCALAPPDATA = Join-Path (Get-Location) '.godot/local'
 	New-Item -ItemType Directory -Force -Path $env:APPDATA,$env:LOCALAPPDATA | Out-Null
 	$env:GODOT_MCP_RUNTIME = '0'
-	if (-not (Test-Path -LiteralPath '.godot/global_script_class_cache.cfg')) {
+	if ($CheckRuntime -and -not (Test-Path -LiteralPath 'addons/godot_mcp_toolkit/runtime/mcp_runtime_server.gd')) {
+		throw 'The optional runtime check needs Godot MCP Toolkit. Install it locally or omit -CheckRuntime.'
+	}
+	if (-not (Test-Path -LiteralPath '.godot/global_script_class_cache.cfg') -or
+		-not (Test-Path -LiteralPath 'art/roster.png.import') -or
+		-not (Test-Path -LiteralPath 'art/rivals.png.import')) {
 		$importLog = Join-Path (Get-Location) '.godot/import.log'
 		$importOutput = & $Godot --headless --path . --import --log-file $importLog 2>&1
 		if ($LASTEXITCODE -ne 0 -or ($importOutput -match 'SCRIPT ERROR|ERROR:') -or
@@ -47,11 +52,7 @@ try {
 		$output = & $Godot @flags 2>&1
 		$status = $LASTEXITCODE
 		$output | ForEach-Object { Write-Output "$_" }
-		# The optional local MCP toolkit autoload may be absent in clean checkouts.
-		$unexpected = $output | Where-Object {
-			$_ -match 'SCRIPT ERROR|ERROR:|SMOKE FAIL' -and
-			$_ -notmatch 'godot_mcp_toolkit|Failed to create an autoload, can''t load from UID or path|Failed to instantiate an autoload, can''t load from path'
-		}
+		$unexpected = $output -match 'SCRIPT ERROR|ERROR:|SMOKE FAIL'
 		if ($status -ne 0 -or $unexpected -or -not ($output -match $checks[$test])) {
 			throw "$test failed or did not finish"
 		}

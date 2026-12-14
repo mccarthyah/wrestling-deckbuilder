@@ -1,5 +1,6 @@
 extends Control
 
+const Portraits := preload("res://scenes/portraits.gd")
 const GOLD := Color("#f2c94c")
 const ICE := Color("#87dafe")
 const RED := Color("#ff929b")
@@ -11,6 +12,10 @@ var _ring
 var _title: Label
 var _player: Label
 var _enemy: Label
+var _names: Array[Label] = []
+var _momentum: Array[Label] = []
+var _portraits: Array[TextureRect] = []
+var _rival_id := ""
 var _life: Array[ProgressBar] = []
 var _feed: Label
 var _stats: Label
@@ -80,6 +85,7 @@ func _build_ui() -> void:
 	var top := HBoxContainer.new()
 	board.add_child(top)
 	_title = _label(top,19,GOLD)
+	_title.add_theme_font_override("font", Portraits.headline())
 	_title.tooltip_text = GameState.RULES[bout.rules]
 	_title.mouse_filter = MOUSE_FILTER_PASS
 	_button(top,"RULES & LOG",_help)
@@ -91,13 +97,14 @@ func _build_ui() -> void:
 	middle.add_theme_constant_override("separation",12)
 	middle.size_flags_vertical = SIZE_EXPAND_FILL
 	board.add_child(middle)
-	_player = _panel(middle,ICE)
+	_player = _panel(middle,ICE,GameState.selected_wrestler.id)
 	_ring = RING.new()
+	_ring.hero_id = GameState.selected_wrestler.id
 	_ring.size_flags_horizontal = SIZE_EXPAND_FILL
 	_ring.left = GOLD if GameState.gold_attire else GameState.selected_wrestler.color
 	_ring.right = RED if _ring.left.is_equal_approx(bout.enemy.color) else bout.enemy.color
 	middle.add_child(_ring)
-	_enemy = _panel(middle,RED)
+	_enemy = _panel(middle,RED,bout.enemy.id)
 	_feed = _label(board,18,GOLD)
 	_feed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_feed.clip_text = true
@@ -110,6 +117,7 @@ func _build_ui() -> void:
 	board.add_child(_hand_container)
 	for i in Bout.HAND_SIZE:
 		var card := _button(_hand_container,"",_play.bind(i))
+		card.draw.connect(_draw_card_mark.bind(card, i))
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
 		_cards.append(card)
 		var body := VBoxContainer.new()
@@ -130,15 +138,31 @@ func _build_ui() -> void:
 		_label(body,14,GOLD)
 
 
-func _panel(parent: Node, tint: Color) -> Label:
+func _panel(parent: Node, tint: Color, id: String) -> Label:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 315
-	panel.add_theme_stylebox_override("panel",_box(Color("#1e1b2b"),tint.darkened(.55),15))
+	panel.add_theme_stylebox_override("panel",_box(Color("#1e1b2b"),tint.darkened(.35),12))
 	parent.add_child(panel)
 	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.alignment = BoxContainer.ALIGNMENT_BEGIN
 	col.add_theme_constant_override("separation",8)
 	panel.add_child(col)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 11)
+	col.add_child(header)
+	var art := Portraits.picture(id, 78)
+	art.size_flags_vertical = SIZE_SHRINK_CENTER
+	header.add_child(art)
+	_portraits.append(art)
+	var headings := VBoxContainer.new()
+	headings.size_flags_horizontal = SIZE_EXPAND_FILL
+	headings.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_child(headings)
+	var name_label := _label(headings, 18, tint)
+	name_label.add_theme_font_override("font", Portraits.headline())
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_names.append(name_label)
+	_momentum.append(_label(headings, 15, PAPER))
 	var life := ProgressBar.new()
 	life.show_percentage = false
 	life.custom_minimum_size.y = 9
@@ -146,9 +170,9 @@ func _panel(parent: Node, tint: Color) -> Label:
 	life.add_theme_stylebox_override("fill",_box(tint,tint,0))
 	col.add_child(life)
 	_life.append(life)
-	var l := _label(col,16,tint)
+	var l := _label(col,16,PAPER)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_constant_override("line_spacing",4)
+	l.add_theme_constant_override("line_spacing",2)
 	return l
 
 
@@ -170,6 +194,14 @@ func _statuses(v: int, w: int, e: int, s: int, p: int) -> String:
 
 func _refresh() -> void:
 	var b := bout
+	_names[0].text = GameState.selected_wrestler.display_name
+	_momentum[0].text = "Momentum   %d / 10" % b.momentum
+	_momentum[1].text = "Momentum   %d / 10" % b.enemy_momentum
+	if _rival_id != b.enemy.id:
+		_rival_id = b.enemy.id
+		_ring.rival_id = _rival_id
+		_names[1].text = b.enemy.display_name
+		_portraits[1].texture = Portraits.face(_rival_id)
 	_life[0].max_value = b.maximum
 	_life[0].value = b.health
 	_life[1].max_value = b.foe_max
@@ -180,8 +212,8 @@ func _refresh() -> void:
 	_pin.visible = b.cover >= 0 and b.method == ""
 	_pin.text = "FREE COVER  %d%%" % b.cover
 	_pin.disabled = input_locked
-	_player.text = "%s\n%d / %d Condition  •  %d Block\n\nMomentum   %d / 10\nFinisher   %s\nCrowd Heat   %d / 100\n\n%s\n%s" % [
-		GameState.selected_wrestler.display_name,b.health,b.maximum,b.block,b.momentum,
+	_player.text = "%d / %d Condition  •  %d Block\nFinisher   %s\nCrowd Heat   %d / 100\n%s\n%s" % [
+		b.health,b.maximum,b.block,
 		"READY" if b.momentum >= b.required() else "Needs %d" % b.required(),b.heat,
 		"No disqualifications" if b.rules == "No DQ" else ("Ref distracted" if b.distracted else "Warnings   %d / 3" % b.warnings),
 		_statuses(b.vulnerable,b.weak,b.exposed,0,b.pumped)]
@@ -202,8 +234,8 @@ func _refresh() -> void:
 	var details := PackedStringArray([action])
 	if effects != "": details.append(effects.strip_edges())
 	if statuses != "": details.append(statuses.strip_edges())
-	_enemy.text = "%s\n%d / %d Condition  •  %d Block\nMomentum   %d / 10\nNEXT MOVE\n%s\nHead %d   Arms %d   Legs %d   Torso %d" % [
-		b.enemy.display_name,b.foe,b.foe_max,b.guard,b.enemy_momentum,"\n".join(details),
+	_enemy.text = "%d / %d Condition  •  %d Block\nNEXT MOVE\n%s\nHead %d   Arms %d   Legs %d   Torso %d" % [
+		b.foe,b.foe_max,b.guard,"\n".join(details),
 		b.injuries.Head,b.injuries.Arms,b.injuries.Legs,b.injuries.Torso]
 	_stats.text = "STAMINA   %d   /   %s   •   %s   /   DRAW   %d   DISCARD   %d   EXHAUST   %d   /   MATCH   %d of 5 stars" % [
 		b.stamina,b.position.to_upper(),_position_hint(),b.draw_pile.size(),b.discard_pile.size(),b.exhaust_pile.size(),b.rating()]
@@ -215,11 +247,47 @@ func _position_hint() -> String:
 	return {"Centre":"Open mat","Corner":"Aerial +4","Ropes":"Strike +2","Ringside":"Dirty +3"}[bout.position]
 
 
+func _draw_card_mark(card: Button, i: int) -> void:
+	if i >= bout.hand.size():
+		return
+	var move := bout.hand[i]
+	var tint := Color(move.get_type_color(), .08 if card.disabled else .17)
+	var p := card.size - Vector2(57,60)
+	card.draw_set_transform(p,-.18)
+	match move.type:
+		"Strike":
+			card.draw_colored_polygon(PackedVector2Array([Vector2(-4,-37),Vector2(24,-37),
+				Vector2(2,-6),Vector2(22,-6),Vector2(-20,37),Vector2(-5,5),Vector2(-23,5)]),tint)
+		"Grapple","Submission":
+			for d in [-1,1]:
+				card.draw_arc(Vector2(12*d,0),20,0,TAU,32,tint,9,true)
+		"Psychology":
+			for radius in [11,22,33]:
+				card.draw_arc(Vector2(-16,0),radius,-1.1,1.1,16,tint,6,true)
+		"Aerial":
+			for y in [-12,9]:
+				card.draw_polyline(PackedVector2Array([Vector2(-26,y+10),Vector2(0,y-10),Vector2(26,y+10)]),tint,9,true)
+		"Reversal":
+			card.draw_arc(Vector2.ZERO,26,-PI*.6,PI*.95,32,tint,8,true)
+			card.draw_colored_polygon(PackedVector2Array([Vector2(-26,-24),Vector2(-4,-40),Vector2(-4,-10)]),tint)
+		"Dirty":
+			for angle in [-.7,.7]:
+				var v := Vector2.UP.rotated(angle)*32
+				card.draw_line(-v,v,tint,12,true)
+		_:
+			var star := PackedVector2Array()
+			for point in 10:
+				star.append(Vector2.UP.rotated(point*TAU/10)*(35 if point%2==0 else 16))
+			card.draw_colored_polygon(star,tint)
+	card.draw_set_transform(Vector2.ZERO)
+
+
 func _show_card(i: int) -> void:
 	var card := _cards[i]
 	card.visible = i < bout.hand.size()
 	if not card.visible: return
 	var c := bout.hand[i]
+	card.queue_redraw()
 	var tint := c.get_type_color()
 	var body := card.get_child(0)
 	var enabled := bout.can_play(c)
@@ -243,9 +311,9 @@ func _show_card(i: int) -> void:
 		hint = "Already attempted" if bout.attempted else ("Use free cover" if bout.cover >= 0 else "%d%% chance" % bout.pin_chance())
 	elif c.is_finisher and bout.momentum < bout.required(c):
 		hint = "Needs %d Momentum" % bout.required(c)
-	elif c.type == "Dirty" and c.id != "ref_distract" and bout.warnings == 2 and not bout.distracted:
+	elif c.type == "Dirty" and not c.distracts_ref() and bout.rules != "No DQ" and bout.warnings == 2 and not bout.distracted:
 		hint = "DISQUALIFICATION!"
-	elif c.id == "ref_distract":
+	elif c.distracts_ref() and bout.rules != "No DQ":
 		hint = "Hides next foul this turn"
 	body.get_child(3).text = hint
 	card.tooltip_text = c.description + "\n" + hint + "\n" + c.flavor_text
@@ -261,7 +329,7 @@ func _say(line: String) -> void:
 func _play(i: int) -> void:
 	if input_locked or _modal != null or i >= bout.hand.size(): return
 	var card := bout.hand[i]
-	if card.type == "Dirty" and card.id != "ref_distract" and bout.warnings == 2 and not bout.distracted:
+	if card.type == "Dirty" and not card.distracts_ref() and bout.rules != "No DQ" and bout.warnings == 2 and not bout.distracted:
 		var v := _dialog("FINAL WARNING", "Playing this move will disqualify you and end your run.")
 		_button(v,"BACK TO HAND",_close,ICE)
 		_button(v,"ACCEPT DISQUALIFICATION",func():

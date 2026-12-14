@@ -11,59 +11,22 @@ func _ready() -> void:
 func _build_ui() -> void:
 	# Background
 	var bg := ColorRect.new()
-	bg.color = Color("#141218")
+	bg.color = Color("#100e18")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Decorative ring ropes (horizontal lines)
-	var rope_container := Control.new()
-	rope_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rope_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rope_container)
-	for i in range(5):
-		var rope := ColorRect.new()
-		rope.color = Color(0.9, 0.25, 0.25, 0.12 - i * 0.015)
-		rope.anchor_left = 0.0
-		rope.anchor_right = 1.0
-		rope.anchor_top = 0.0
-		rope.anchor_bottom = 0.0
-		rope.offset_top = 120 + i * 110
-		rope.offset_bottom = rope.offset_top + 3
-		rope.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rope_container.add_child(rope)
-
-	# Diagonal accent
-	var accent := ColorRect.new()
-	accent.color = Color(0.95, 0.78, 0.3, 0.06)
-	accent.set_anchors_preset(Control.PRESET_FULL_RECT)
-	accent.offset_left = 700
-	accent.rotation = 0.15
-	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(accent)
-
-	var accent2 := ColorRect.new()
-	accent2.color = Color(0.95, 0.3, 0.3, 0.05)
-	accent2.anchor_left = 0.0
-	accent2.anchor_right = 0.0
-	accent2.anchor_top = 0.0
-	accent2.anchor_bottom = 1.0
-	accent2.offset_left = 80
-	accent2.offset_right = 140
-	accent2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(accent2)
-
-	var belt := preload("res://scenes/belt.gd").new()
-	add_child(belt)
-	belt.anchor_left = 0.55
-	belt.anchor_right = 0.97
-	belt.anchor_top = 0.12
-	belt.anchor_bottom = 0.85
+	var poster := preload("res://scenes/poster.gd").new()
+	add_child(poster)
+	poster.anchor_right = 1.0
+	poster.anchor_bottom = 1.0
+	poster.anchor_left = 0.5
+	poster.offset_left = 16
 
 	# Main layout
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 90)
-	margin.add_theme_constant_override("margin_right", 90)
+	margin.add_theme_constant_override("margin_left", 62)
+	margin.add_theme_constant_override("margin_right", 36)
 	margin.add_theme_constant_override("margin_top", 40)
 	margin.add_theme_constant_override("margin_bottom", 40)
 	add_child(margin)
@@ -81,7 +44,7 @@ func _build_ui() -> void:
 
 	# Eyebrow
 	var eyebrow := Label.new()
-	eyebrow.text = "A PRO WRESTLING ROGUELIKE DECKBUILDER"
+	eyebrow.text = "PRO WRESTLING     /     ROGUELIKE DECKBUILDER"
 	eyebrow.add_theme_font_size_override("font_size", 16)
 	eyebrow.add_theme_color_override("font_color", Color("#f2c94c"))
 	eyebrow.add_theme_constant_override("letter_spacing", 4)
@@ -90,14 +53,18 @@ func _build_ui() -> void:
 	# Title
 	var title := Label.new()
 	title.text = "ROPEBREAK"
-	title.add_theme_font_size_override("font_size", 96)
+	title.add_theme_font_size_override("font_size", 89)
+	title.add_theme_font_override("font", preload("res://scenes/portraits.gd").headline())
+	title.add_theme_color_override("font_shadow_color", Color("#c23138"))
+	title.add_theme_constant_override("shadow_offset_x", 3)
+	title.add_theme_constant_override("shadow_offset_y", 6)
 	title.add_theme_color_override("font_color", Color("#f5f0e8"))
 	vbox.add_child(title)
 
 	# Subtitle
 	var subtitle := Label.new()
 	subtitle.text = "Build your moves. Work the crowd. Take the belt."
-	subtitle.add_theme_font_size_override("font_size", 24)
+	subtitle.add_theme_font_size_override("font_size", 21)
 	subtitle.add_theme_color_override("font_color", Color("#c9c0b5"))
 	vbox.add_child(subtitle)
 
@@ -140,6 +107,7 @@ func _build_ui() -> void:
 	var quit_btn := _make_menu_button("QUIT", Color("#b8aea0"))
 	quit_btn.pressed.connect(_on_quit)
 	button_row.add_child(quit_btn)
+	quit_btn.visible = not OS.has_feature("web")
 
 	# Bottom fill
 	var bottom_fill := Control.new()
@@ -148,9 +116,10 @@ func _build_ui() -> void:
 
 	# Footer
 	var footer := Label.new()
-	footer.text = "10 bouts   /   1 belt     •     Best career   %d wins     •     Starting a career replaces your checkpoint." % GameState.best_wins
-	footer.add_theme_font_size_override("font_size", 13)
-	footer.add_theme_color_override("font_color", Color("#7a746d"))
+	footer.text = "10 BOUTS    /    1 BELT    /    BEST CAREER   %d WINS\nStarting a new career replaces your checkpoint." % GameState.best_wins
+	footer.add_theme_font_size_override("font_size", 14)
+	footer.add_theme_color_override("font_color", Color("#b6afc8"))
+	footer.add_theme_constant_override("line_spacing", 5)
 	vbox.add_child(footer)
 
 	# How-to panel (hidden)
@@ -162,15 +131,16 @@ func _make_menu_button(text: String, accent: Color) -> Button:
 	btn.text = "  " + text + "  "
 	btn.custom_minimum_size = Vector2(280, 52)
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.add_theme_font_size_override("font_size", 22)
+	btn.add_theme_font_size_override("font_size", 21)
+	btn.add_theme_font_override("font", preload("res://scenes/portraits.gd").headline())
 	btn.add_theme_color_override("font_color", accent)
 	btn.add_theme_color_override("font_hover_color", Color("#141218"))
 	btn.add_theme_color_override("font_pressed_color", Color("#141218"))
 	btn.add_theme_color_override("font_focus_color", Color("#141218"))
 
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0, 0, 0, 0)
-	normal.border_width_left = 4
+	normal.bg_color = Color(accent, 0.095)
+	normal.border_width_left = 6
 	normal.border_color = accent
 	normal.content_margin_left = 18
 	normal.content_margin_right = 18

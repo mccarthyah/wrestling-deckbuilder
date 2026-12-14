@@ -203,7 +203,7 @@ func combo(c: CardData) -> String:
 		return "Setup -2 MOM"
 	if previous == "taunt" and c.is_signature:
 		return "Pop +20 Heat"
-	if distracted and c.type == "Dirty" and c.id != "ref_distract":
+	if distracted and c.type == "Dirty" and not c.distracts_ref() and rules != "No DQ":
 		return "Ref distracted"
 	if c.id == "figure_four" and injuries.Legs > 0:
 		return "Leg lock +6"
@@ -290,7 +290,7 @@ func _resolve(c: CardData) -> void:
 	if chain != "":
 		combos += 1
 		events.append(chain)
-	if c.type == "Dirty" and c.id != "ref_distract" and rules != "No DQ":
+	if c.type == "Dirty" and not c.distracts_ref() and rules != "No DQ":
 		if not distracted:
 			warnings += 1
 			events.append("Ref warning %d/3" % warnings)
@@ -298,7 +298,7 @@ func _resolve(c: CardData) -> void:
 				method = "Disqualification"
 				return
 		distracted = false
-	if c.id == "ref_distract":
+	if c.distracts_ref():
 		distracted = true
 	var raw := damage(c)
 	var dealt := mini(foe, maxi(0, raw - guard))

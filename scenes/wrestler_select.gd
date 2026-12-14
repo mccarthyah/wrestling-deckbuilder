@@ -1,5 +1,7 @@
 extends Control
 
+const Portraits := preload("res://scenes/portraits.gd")
+
 var _wrestlers: Array[WrestlerData] = []
 var _selected_index: int = 0
 var _detail_name: Label
@@ -8,7 +10,7 @@ var _detail_desc: Label
 var _detail_stats: RichTextLabel
 var _detail_moves: RichTextLabel
 var _portrait_panel: PanelContainer
-var _portrait_letter: Label
+var _portrait: TextureRect
 var _start_btn: Button
 var _card_buttons: Array[Button] = []
 
@@ -68,6 +70,7 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.text = "WRESTLER SELECT"
+	title.add_theme_font_override("font", Portraits.headline())
 	title.add_theme_font_size_override("font_size", 42)
 	title.add_theme_color_override("font_color", Color("#f5f0e8"))
 	vbox_add(title_box, title)
@@ -113,7 +116,7 @@ func _build_ui() -> void:
 	content.add_child(right_panel)
 
 	var right_v := VBoxContainer.new()
-	right_v.add_theme_constant_override("separation", 12)
+	right_v.add_theme_constant_override("separation", 9)
 	right_panel.add_child(right_v)
 
 	# Portrait + name row
@@ -132,15 +135,8 @@ func _build_ui() -> void:
 	_portrait_panel.add_theme_stylebox_override("panel", portrait_style)
 	name_row.add_child(_portrait_panel)
 
-	var portrait_center := CenterContainer.new()
-	portrait_center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_portrait_panel.add_child(portrait_center)
-
-	_portrait_letter = Label.new()
-	_portrait_letter.text = "B"
-	_portrait_letter.add_theme_font_size_override("font_size", 52)
-	_portrait_letter.add_theme_color_override("font_color", Color("#f5f0e8"))
-	portrait_center.add_child(_portrait_letter)
+	_portrait = Portraits.picture(_wrestlers[0].id, 110)
+	_portrait_panel.add_child(_portrait)
 
 	var name_box := VBoxContainer.new()
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -203,10 +199,14 @@ func _build_ui() -> void:
 func _make_wrestler_button(w: WrestlerData, index: int) -> Button:
 	var btn := Button.new()
 	btn.text = "  %s\n  [ %s ]" % [w.display_name, w.archetype.replace("_", " ").to_upper()]
-	btn.custom_minimum_size = Vector2(400, 74)
+	btn.custom_minimum_size = Vector2(400, 105)
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.add_theme_font_size_override("font_size", 18)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var portrait := Portraits.picture(w.id, 93)
+	btn.add_child(portrait)
+	portrait.position = Vector2(7, 6)
+	portrait.size = Vector2(93, 93)
 	btn.pressed.connect(func(): _select_wrestler(index))
 	return btn
 
@@ -218,7 +218,7 @@ func _select_wrestler(index: int) -> void:
 	_detail_name.text = w.display_name
 	_detail_tagline.text = '"%s"' % w.tagline
 	_detail_desc.text = w.description
-	_portrait_letter.text = w.display_name.trim_prefix('"').left(1)
+	_portrait.texture = Portraits.face(w.id)
 
 	var portrait_style := StyleBoxFlat.new()
 	portrait_style.bg_color = w.portrait_color
@@ -232,7 +232,7 @@ func _select_wrestler(index: int) -> void:
 	portrait_style.border_width_right = 2
 	portrait_style.border_width_bottom = 2
 	_portrait_panel.add_theme_stylebox_override("panel", portrait_style)
-	_portrait_letter.add_theme_color_override("font_color", w.color.lightened(0.4))
+
 
 	# Stats
 	var stats_text := "[b]STATS[/b]\n"
@@ -246,7 +246,7 @@ func _select_wrestler(index: int) -> void:
 	var fin_id := CardDB.get_finisher_id(w.archetype)
 	var sig := CardDB.get_card(sig_id)
 	var fin := CardDB.get_card(fin_id)
-	var moves_text := "\n[b]SIGNATURE[/b]\n"
+	var moves_text := "[b]SIGNATURE[/b]\n"
 	if sig:
 		moves_text += "[color=#f2c94c]%s[/color] — %s\n" % [sig.card_name, sig.description]
 	else:
@@ -268,7 +268,7 @@ func _select_wrestler(index: int) -> void:
 		style.corner_radius_top_right = 6
 		style.corner_radius_bottom_left = 6
 		style.corner_radius_bottom_right = 6
-		style.content_margin_left = 16
+		style.content_margin_left = 105
 		style.content_margin_right = 16
 		style.content_margin_top = 10
 		style.content_margin_bottom = 10
@@ -276,9 +276,12 @@ func _select_wrestler(index: int) -> void:
 		style.border_color = ww.color if is_sel else Color("#3a3444")
 		style.bg_color = Color(ww.portrait_color, 0.55) if is_sel else Color("#1b1822")
 		btn.add_theme_stylebox_override("normal", style)
-		btn.add_theme_stylebox_override("hover", style)
+		var hover := style.duplicate() as StyleBoxFlat
+		hover.border_color = ww.color
+		hover.bg_color = style.bg_color.lightened(0.12)
+		btn.add_theme_stylebox_override("hover", hover)
 		btn.add_theme_stylebox_override("pressed", style)
-		btn.add_theme_stylebox_override("focus", style)
+		btn.add_theme_stylebox_override("focus", hover)
 		btn.add_theme_color_override("font_color", Color("#f5f0e8") if is_sel else Color("#cfc6ba"))
 		btn.add_theme_color_override("font_hover_color", Color("#f5f0e8"))
 		btn.add_theme_color_override("font_pressed_color", Color("#f5f0e8"))
