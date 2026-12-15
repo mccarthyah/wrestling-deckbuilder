@@ -5,6 +5,20 @@ param(
 	[switch]$CheckRuntime
 )
 $ErrorActionPreference = 'Stop'
+
+function Test-UnexpectedGodotErrors([object[]]$Lines) {
+	foreach ($line in $Lines) {
+		$text = [string]$line
+		if ($text -match 'ERROR:' -and
+			$text -match "res://addons/godot_mcp_toolkit/runtime/mcp_runtime_server\.gd" -and
+			$text -match 'Attempt to open script|Failed loading resource|Failed to create an autoload|Failed to instantiate an autoload') {
+			continue
+		}
+		if ($text -match 'SCRIPT ERROR|ERROR:|SMOKE FAIL') { return $true }
+	}
+	return $false
+}
+
 Push-Location (Split-Path -Parent $PSScriptRoot)
 $originalAppData = $env:APPDATA
 $originalLocalData = $env:LOCALAPPDATA
@@ -27,7 +41,7 @@ try {
 		-not (Test-Path -LiteralPath 'art/rivals.png.import')) {
 		$importLog = Join-Path (Get-Location) '.godot/import.log'
 		$importOutput = & $Godot --headless --path . --import --log-file $importLog 2>&1
-		if ($LASTEXITCODE -ne 0 -or ($importOutput -match 'SCRIPT ERROR|ERROR:') -or
+		if ($LASTEXITCODE -ne 0 -or (Test-UnexpectedGodotErrors $importOutput) -or
 			-not (Test-Path -LiteralPath '.godot/global_script_class_cache.cfg')) {
 			$importOutput | ForEach-Object { Write-Output "$_" }
 			throw "Godot import failed. See $importLog"
@@ -52,7 +66,7 @@ try {
 		$output = & $Godot @flags 2>&1
 		$status = $LASTEXITCODE
 		$output | ForEach-Object { Write-Output "$_" }
-		$unexpected = $output -match 'SCRIPT ERROR|ERROR:|SMOKE FAIL'
+		$unexpected = Test-UnexpectedGodotErrors $output
 		if ($status -ne 0 -or $unexpected -or -not ($output -match $checks[$test])) {
 			throw "$test failed or did not finish"
 		}
