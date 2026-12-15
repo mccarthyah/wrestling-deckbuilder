@@ -10,6 +10,7 @@
 			],
 			"env": {
 				"GODOT_MCP_CONFIG_VERSION": "1",
+				"GODOT_MCP_WS_BUFFER_LIMIT": "8388608",
 				"npm_config_prefer_offline": "true"
 			}
 		}
