@@ -339,6 +339,7 @@ func _play(i: int) -> void:
 		,RED)
 		return
 	if not bout.play(i): return
+	_ring.select_move(card.card_name, card.type)
 	_present(card.is_pin,1,card.is_finisher or card.is_signature)
 
 
@@ -365,7 +366,10 @@ func _end() -> void:
 func _respond(i: int) -> void:
 	_close()
 	var pin: bool = bout.intent.is_pin and not bout.stunned
+	var move_name: String = bout.intent.name
+	var move_type: String = bout.intent.type
 	if bout.end_turn(i):
+		_ring.select_move(move_name, move_type)
 		_present(pin,-1,false)
 
 
@@ -373,6 +377,7 @@ func _present(pin: bool, side: int, big: bool) -> void:
 	input_locked = true
 	_end_turn_btn.disabled = true
 	if pin:
+		_ring.select_move("", "Pin")
 		for count in ["ONE","TWO"]:
 			_feed.text = count + "..."
 			_ring.cue("bump",side)
