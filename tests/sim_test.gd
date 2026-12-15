@@ -108,7 +108,7 @@ func _init() -> void:
 	check_buttons(m)
 	print("Viewport ",root.get_visible_rect()," Hand ",m._hand_container.get_global_rect())
 	click(m._cards[0])
-	await create_timer(.3).timeout
+	await create_timer(m._ring.ACTION_DURATION + .1).timeout
 	expect(b.stamina == 2 and not m.input_locked and not m._end_turn_btn.disabled,"End Turn after Jab")
 	expect(not m._cards[0].disabled,"Legal cards enabled")
 	b.intent = b.enemy.moves[0]
@@ -117,7 +117,7 @@ func _init() -> void:
 	expect(m._modal != null,"Reversal window")
 	if m._modal:
 		click(m._modal.find_children("*","Button",true,false)[0])
-	await create_timer(.3).timeout
+	await create_timer(m._ring.ACTION_DURATION + .1).timeout
 	expect(b.turn == 2 and b.health == b.maximum,"Guard blocked the hit and turn advanced")
 	# Fast Eddie and Adrenaline Rush can leave enough stamina for both moves.
 	b.stamina = 5
@@ -126,7 +126,7 @@ func _init() -> void:
 	m._refresh()
 	await settle()
 	click(m._cards[0])
-	await create_timer(.3).timeout
+	await create_timer(m._ring.ACTION_DURATION + .1).timeout
 	expect(b.momentum == 5 and not m._cards[0].disabled, "Superkick unlocks the finisher")
 	expect(m._player.text.contains("Finisher   READY") and b.events.has("Finisher ready!"),
 		"Superkick must update the finisher display and ready notification")
@@ -134,7 +134,7 @@ func _init() -> void:
 	m._refresh()
 	await settle()
 	click(m._cards[0])
-	await create_timer(.35).timeout
+	await create_timer(m._ring.ACTION_DURATION + .1).timeout
 	expect(b.stamina == 0 and m._pin.visible and not m._pin.disabled,"Free cover at zero stamina")
 	check_buttons(m)
 	var all = db.cards.values()

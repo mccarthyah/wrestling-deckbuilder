@@ -376,15 +376,20 @@ func _present(pin: bool, side: int, big: bool) -> void:
 		for count in ["ONE","TWO"]:
 			_feed.text = count + "..."
 			_ring.cue("bump",side)
-			await get_tree().create_timer(.34).timeout
+			await get_tree().create_timer(.52).timeout
+		# Let the second count and the wrestler's recovery land before the next
+		# action becomes available; the pause is part of the near-fall drama.
+		await get_tree().create_timer(RING.ACTION_DURATION - .52).timeout
 		_ring.cue("crowd")
 	else:
-		if big or side == -1 or (bout.previous != "" and CardDB.cards[bout.previous].damage):
+		var impact_move: bool = big or side == -1 or (bout.previous != "" and CardDB.cards[bout.previous].damage)
+		if impact_move:
 			_ring.cue("bump",side)
+			await get_tree().create_timer(RING.ACTION_DURATION).timeout
+			if big: _ring.cue("crowd")
 		else:
 			_ring.cue("crowd",side)
-		await get_tree().create_timer(.14).timeout
-		if big: _ring.cue("crowd")
+			await get_tree().create_timer(.22).timeout
 	_say("   /   ".join(bout.events))
 	input_locked = false
 	_refresh()

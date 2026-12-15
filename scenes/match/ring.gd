@@ -8,8 +8,12 @@ const INK := Color("#100e21")
 const GOLD := Color("#ffd05b")
 const ICE := Color("#65cfff")
 const ROSE := Color("#ff5369")
+const ACTION_DURATION := 1.05
 var pop := 0.0
 var impact := 0.0
+var action_pose := 0.0
+var action_clock := ACTION_DURATION
+var action_active := false
 var side := 1
 var clock := 0.0
 var player := AudioStreamPlayer.new()
@@ -62,7 +66,10 @@ static func _prepare_sounds() -> void:
 func cue(sound: String, direction := 1) -> void:
 	side = direction
 	if sound == "bump":
-		impact = 1.0
+		action_clock = 0.0
+		action_pose = 0.0
+		impact = 0.0
+		action_active = true
 	if sound == "crowd":
 		pop = 1.0
 	if not GameState.muted:
@@ -74,7 +81,24 @@ func cue(sound: String, direction := 1) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	impact = maxf(0, impact - delta * 4)
+	if action_active:
+		action_clock = minf(action_clock + delta, ACTION_DURATION)
+		var progress := action_clock / ACTION_DURATION
+		# Clear wind-up, a held contact beat, then a readable recovery. The
+		# impact flash is shorter than the full body motion.
+		if progress < 0.28:
+			action_pose = 0.24 * smoothstep(0.0, 0.28, progress)
+		elif progress < 0.48:
+			action_pose = lerpf(0.24, 1.0, smoothstep(0.28, 0.48, progress))
+		elif progress < 0.62:
+			action_pose = 1.0
+		else:
+			action_pose = 1.0 - smoothstep(0.62, 1.0, progress)
+		impact = smoothstep(0.39, 0.49, progress) * (1.0 - smoothstep(0.61, 0.77, progress))
+		if action_clock >= ACTION_DURATION:
+			action_active = false
+			action_pose = 0.0
+			impact = 0.0
 	pop = maxf(0, pop - delta)
 	queue_redraw()
 
@@ -158,13 +182,15 @@ func _draw() -> void:
 	draw_multiline_colors(arms, tints, 2.5)
 	_canvas(w,h)
 	for dir: int in [1,-1]:
-		var x: float = w*(0.5-0.14*dir)+side*impact*(w*.14 if dir==side else 12)
-		var foot := Vector2(x,h*.80)
+		var center_x: float = w * (0.5 - 0.14 * dir)
+		var drift := w * (0.018 if dir == side else 0.024) * action_pose
+		var foot := Vector2(center_x + side * drift, h * 0.80)
 		draw_ellipse_shadow(foot)
-		draw_set_transform(foot, -dir*0.08 + side*impact*0.21, Vector2(dir,1)*minf(h/195,1.58))
+		var turn := -dir * 0.035 + (0.055 if dir == side else -0.045) * action_pose
+		draw_set_transform(foot, turn, Vector2(dir,1) * minf(h / 195, 1.58))
 		_fighter(left if dir == 1 else right, dir, hero_id if dir == 1 else rival_id)
 		draw_set_transform(Vector2.ZERO)
-	if impact > 0.55:
+	if impact > 0.12:
 		var hit := Vector2(w*(.5+.085*side), h*.47)
 		for i in 9:
 			var ray := Vector2.UP.rotated(i*TAU/9)
@@ -177,40 +203,27 @@ func draw_ellipse_shadow(foot: Vector2) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _outline_shape(points: PackedVector2Array, fill: Color, width := 3.0) -> void:
+func _outline_shape(points: PackedVector2Array, fill: Color, width := 2.5) -> void:
 	draw_colored_polygon(points, fill)
-	for i in points.size():
+	for i in range(points.size()):
 		draw_line(points[i], points[(i + 1) % points.size()], INK, width, true)
 
 
-func _stroke(a: Vector2, b: Vector2, color: Color, width: float, edge := INK) -> void:
-	draw_line(a, b, edge, width + 4.0, true)
-	draw_line(a, b, color, width, true)
-	draw_circle(a, width * .5, color)
-	draw_circle(b, width * .5, color)
-
-
 func _fighter(tint: Color, dir: int, id: String) -> void:
-	# A planted, side-facing wrestling guard: broad shoulders, a real waist,
-	# separated legs and bent arms. The local +X axis always faces the opponent;
-	# _draw mirrors it for the other corner.
-	var bob := sin(clock * 4.2 + dir) * 1.1
-	var breath := sin(clock * 2.8 + dir) * 1.0
+	# Simple, connected comic-book shapes read better at match scale than a
+	# stack of outlined circles and tubes. Local +X faces the opponent.
+	var pose := action_pose if dir == side else 0.0
+	var recoil := action_pose if dir != side else 0.0
+	var bob := sin(clock * 2.0 + dir) * 0.45
 	var skin := Color("#efaa78")
 	if id in ["technician", "iron_jaw", "quinn", "chainsaw_malone"]:
 		skin = Color("#a95d3d")
 	elif id in ["the_taxman", "north", "velvet"]:
 		skin = Color("#c77b56")
-	var highlight := skin.lightened(.15)
-	var shadow := skin.darkened(.22)
-	var hip := Vector2(0, -47 + bob)
-	var torso_top := Vector2(1, -83 + bob + breath)
-	var head := Vector2(4, -101 + bob + breath)
-	var knee_back := Vector2(-14, -25 + bob)
-	var knee_front := Vector2(13, -27 + bob)
-	var ankle_back := Vector2(-17, -7)
-	var ankle_front := Vector2(16, -7)
-	var attack := impact if side == dir else 0.0
+	var shade := skin.darkened(.2)
+	var hip_y := -46.0 + bob
+	var shoulder_y := -81.0 + bob
+	var torso_x := -recoil * 2.0
 	var hair := INK
 	if id in ["heel", "golden_boy"]:
 		hair = Color("#d9a83e")
@@ -219,101 +232,92 @@ func _fighter(tint: Color, dir: int, id: String) -> void:
 	elif id in ["tommy_turnbuckle", "rookie_reynolds"]:
 		hair = Color("#a8482a")
 
-	# Far leg and boot sit behind the hips. Skin-tone thighs and colored boots
-	# read as a wrestler instead of two disconnected colored sticks.
-	_stroke(hip + Vector2(-7, -1), knee_back, skin, 15)
-	_stroke(knee_back, ankle_back + Vector2(0, 5), tint.darkened(.12), 11)
+	# Far leg: a single bent silhouette with a boot cap, not separately
+	# outlined bone segments that visually collide at the knee and ankle.
 	_outline_shape(PackedVector2Array([
-		Vector2(ankle_back.x - 9, -10), Vector2(ankle_back.x + 7, -10),
-		Vector2(ankle_back.x + 13, -3), Vector2(ankle_back.x - 12, -3)]),
-		tint.darkened(.28), 3)
-	draw_line(Vector2(ankle_back.x - 7, -8), Vector2(ankle_back.x + 3, -8), Color("#eee6dc"), 2)
-
-	# Rear arm in a compact guard, drawn behind the torso.
-	var rear_shoulder := torso_top + Vector2(-12, 4)
-	var rear_elbow := torso_top + Vector2(-23, 18)
-	var rear_hand := torso_top + Vector2(-11, 28)
-	_stroke(rear_shoulder, rear_elbow, skin, 13)
-	_stroke(rear_elbow, rear_hand, skin, 11)
-	_stroke(rear_hand, rear_hand + Vector2(5, 1), Color("#f6ede3"), 9)
-
-	# Chest and tapered abdomen with a visible shoulder line and subtle muscle
-	# shading. The torso stays broad up top and narrows naturally into trunks.
-	var torso := PackedVector2Array([
-		torso_top + Vector2(-19, 0), torso_top + Vector2(8, -2),
-		torso_top + Vector2(22, 7), torso_top + Vector2(18, 23),
-		hip + Vector2(13, -3), hip + Vector2(-13, -3),
-		torso_top + Vector2(-20, 20)])
-	_outline_shape(torso, skin, 3.5)
-	draw_line(torso_top + Vector2(-12, 6), torso_top + Vector2(3, 11), highlight, 3, true)
-	draw_line(torso_top + Vector2(5, 15), torso_top + Vector2(8, 21), shadow, 2, true)
-	draw_line(torso_top + Vector2(2, 23), hip + Vector2(2, -7), shadow, 1.5, true)
-	# Neck and clavicle catch light, giving the head a cleaner connection.
-	_stroke(torso_top + Vector2(0, -3), head + Vector2(-1, 10), skin, 10)
-	draw_line(torso_top + Vector2(-13, 5), torso_top + Vector2(1, 8), highlight, 2, true)
-
-	# Trunks, waistband and colored side piping identify each corner's kit.
+		Vector2(-9, hip_y), Vector2(-19, hip_y + 14), Vector2(-22, hip_y + 25),
+		Vector2(-17, hip_y + 35), Vector2(-9, hip_y + 34),
+		Vector2(-9, hip_y + 25), Vector2(-5, hip_y + 13), Vector2(5, hip_y + 1)]), skin)
 	_outline_shape(PackedVector2Array([
-		hip + Vector2(-15, -9), hip + Vector2(15, -9),
-		hip + Vector2(17, 3), hip + Vector2(8, 9),
-		hip + Vector2(-11, 8), hip + Vector2(-17, 1)]),
-		tint.darkened(.12), 3)
-	draw_line(hip + Vector2(-14, -7), hip + Vector2(14, -7), GOLD if id == "heel" else tint.lightened(.35), 3, true)
-	draw_line(hip + Vector2(11, -3), hip + Vector2(14, 3), tint.lightened(.4), 2, true)
+		Vector2(-18, hip_y + 31), Vector2(-9, hip_y + 31),
+		Vector2(-7, -7), Vector2(-7, -3), Vector2(-27, -3), Vector2(-25, -7)]),
+		tint.darkened(.28), 2)
 
-	# Near leg sets the stance; a padded knee and high-laced boot add readable
-	# wrestling gear at the small on-screen scale.
-	_stroke(hip + Vector2(7, 1), knee_front, skin, 16)
+	# Rear guard arm; the torso overlaps its shoulder joint cleanly.
 	_outline_shape(PackedVector2Array([
-		knee_front + Vector2(-8, -6), knee_front + Vector2(8, -6),
-		knee_front + Vector2(9, 5), knee_front + Vector2(-7, 6)]), tint, 2.5)
-	_stroke(knee_front + Vector2(1, 5), ankle_front + Vector2(0, 4), tint.darkened(.08), 11)
-	draw_line(Vector2(ankle_front.x - 5, -12), Vector2(ankle_front.x + 5, -12), tint.lightened(.4), 2)
-	_outline_shape(PackedVector2Array([
-		Vector2(ankle_front.x - 8, -10), Vector2(ankle_front.x + 8, -10),
-		Vector2(ankle_front.x + 14, -3), Vector2(ankle_front.x - 11, -3)]),
-		tint.darkened(.28), 3)
-	draw_line(Vector2(ankle_front.x - 6, -8), Vector2(ankle_front.x + 3, -8), Color("#eee6dc"), 2)
+		Vector2(torso_x - 15, shoulder_y + 3), Vector2(torso_x - 8, shoulder_y + 2),
+		Vector2(torso_x - 13, shoulder_y + 13), Vector2(torso_x - 22, shoulder_y + 20),
+		Vector2(torso_x - 17, shoulder_y + 26), Vector2(torso_x - 23, shoulder_y + 29),
+		Vector2(torso_x - 31, shoulder_y + 22), Vector2(torso_x - 29, shoulder_y + 16)]), skin)
+	draw_line(Vector2(torso_x - 22, shoulder_y + 23), Vector2(torso_x - 17, shoulder_y + 27), Color("#f5eee7"), 3, true)
 
-	# Head: ears, jaw, hairline, one clear eye and nose in a 3/4 profile.
-	var mask := id in ["high_flyer", "masked_menace", "the_immortal", "north"]
-	draw_circle(head + Vector2(-9, 1), 4, shadow)
-	draw_circle(head, 12, INK)
-	draw_circle(head + Vector2(1, 0), 9.5, tint if mask else skin)
-	if mask:
-		var mask_shape := PackedVector2Array([
-			head + Vector2(-8, -6), head + Vector2(0, -10), head + Vector2(9, -6),
-			head + Vector2(8, 2), head + Vector2(2, 1), head + Vector2(-2, 5),
-			head + Vector2(-8, 2)])
-		_outline_shape(mask_shape, tint.lightened(.12), 2)
-		draw_line(head + Vector2(-7, -2), head + Vector2(1, -3), Color.WHITE, 2, true)
-		draw_line(head + Vector2(2, 5), head + Vector2(8, 4), skin, 3, true)
+	# Neck and one tapered chest shape connect shoulder, waist and hips.
+	_outline_shape(PackedVector2Array([
+		Vector2(torso_x - 5, shoulder_y - 2), Vector2(torso_x + 8, shoulder_y - 2),
+		Vector2(torso_x + 7, shoulder_y + 9), Vector2(torso_x - 5, shoulder_y + 9)]), skin, 2)
+	_outline_shape(PackedVector2Array([
+		Vector2(torso_x - 18, shoulder_y + 1), Vector2(torso_x - 7, shoulder_y - 3),
+		Vector2(torso_x + 9, shoulder_y - 3), Vector2(torso_x + 20, shoulder_y + 3),
+		Vector2(torso_x + 18, shoulder_y + 16), Vector2(torso_x + 12, hip_y - 2),
+		Vector2(torso_x + 8, hip_y + 1), Vector2(torso_x - 11, hip_y + 1),
+		Vector2(torso_x - 16, shoulder_y + 17)]), skin, 3)
+	draw_line(Vector2(torso_x - 11, shoulder_y + 5), Vector2(torso_x + 1, shoulder_y + 9), skin.lightened(.16), 2, true)
+	draw_line(Vector2(torso_x + 2, shoulder_y + 13), Vector2(torso_x + 4, hip_y - 4), shade, 1.5, true)
+
+	# Trunks define the waist and hide the leg/torso joins.
+	_outline_shape(PackedVector2Array([
+		Vector2(-15, hip_y - 7), Vector2(15, hip_y - 7),
+		Vector2(16, hip_y + 4), Vector2(8, hip_y + 9),
+		Vector2(-10, hip_y + 9), Vector2(-16, hip_y + 3)]), tint.darkened(.12), 2.5)
+	draw_line(Vector2(-13, hip_y - 5), Vector2(13, hip_y - 5), GOLD if id == "heel" else tint.lightened(.35), 2.2, true)
+
+	# Near leg sits in front of the far one. Knee pad and boot are clean inset
+	# details with no extra limb circles at the joints.
+	_outline_shape(PackedVector2Array([
+		Vector2(5, hip_y + 8), Vector2(16, hip_y + 16), Vector2(20, hip_y + 27),
+		Vector2(18, hip_y + 38), Vector2(9, hip_y + 39),
+		Vector2(7, hip_y + 30), Vector2(1, hip_y + 20), Vector2(-7, hip_y + 11)]), skin)
+	_outline_shape(PackedVector2Array([
+		Vector2(9, hip_y + 16), Vector2(19, hip_y + 15),
+		Vector2(20, hip_y + 23), Vector2(9, hip_y + 24)]), tint, 2)
+	_outline_shape(PackedVector2Array([
+		Vector2(10, hip_y + 32), Vector2(18, hip_y + 32),
+		Vector2(20, -7), Vector2(28, -3), Vector2(7, -3), Vector2(8, -7)]),
+		tint.darkened(.28), 2)
+	draw_line(Vector2(11, -9), Vector2(18, -9), tint.lightened(.38), 2)
+
+	# Head is one readable oval with a small ear, hair cap or mask, and only a
+	# few facial marks. The previous many-part face was too noisy at this size.
+	var head := Vector2(torso_x + 3, shoulder_y - 18 - bob)
+	var masked := id in ["high_flyer", "masked_menace", "the_immortal", "north"]
+	draw_circle(head + Vector2(-8, 1), 3.3, shade)
+	draw_circle(head, 11.5, INK)
+	draw_circle(head + Vector2(1, 0), 9.2, skin)
+	if masked:
+		_outline_shape(PackedVector2Array([
+			head + Vector2(-8, -5), head + Vector2(-2, -10), head + Vector2(8, -6),
+			head + Vector2(8, 1), head + Vector2(2, 0), head + Vector2(-2, 4),
+			head + Vector2(-8, 1)]), tint, 1.8)
+		draw_line(head + Vector2(-6, -2), head + Vector2(1, -3), Color.WHITE, 1.8, true)
 	else:
-		# swept-back hair cap; the silhouette changes slightly by persona
-		var fringe := PackedVector2Array([
-			head + Vector2(-9, -1), head + Vector2(-10, -8), head + Vector2(-4, -13),
-			head + Vector2(4, -12), head + Vector2(10, -7), head + Vector2(8, -3),
-			head + Vector2(1, -6), head + Vector2(-3, -3)])
-		_outline_shape(fringe, hair, 1.5)
-		if id in ["powerhouse", "iron_jaw", "chainsaw_malone"]:
-			draw_arc(head + Vector2(-1, 3), 9, .35, 2.9, 12, hair, 3, true)
-		draw_line(head + Vector2(-1, -1), head + Vector2(6, -2), INK, 2.5, true)
-		draw_circle(head + Vector2(5, -1), 1.7, Color.WHITE)
-		draw_line(head + Vector2(8, 1), head + Vector2(12, 3), shadow, 2, true)
-		draw_line(head + Vector2(5, 6), head + Vector2(9, 5), INK, 1.5, true)
-	if id in ["quinn", "tommy_turnbuckle", "chainsaw_malone"]:
-		draw_line(head + Vector2(-6, -4), head + Vector2(8, -7), tint.lightened(.42), 2.5, true)
+		_outline_shape(PackedVector2Array([
+			head + Vector2(-9, -2), head + Vector2(-10, -7), head + Vector2(-5, -12),
+			head + Vector2(3, -12), head + Vector2(9, -7), head + Vector2(7, -3),
+			head + Vector2(1, -6), head + Vector2(-3, -4)]), hair, 1.5)
+		draw_line(head + Vector2(-1, -1), head + Vector2(6, -2), INK, 2, true)
+		draw_circle(head + Vector2(5, -1), 1.4, Color.WHITE)
+		draw_line(head + Vector2(6, 5), head + Vector2(9, 4), INK, 1.4, true)
 
-	# Near arm frames the face in a guard, then shoots forward on impact.
-	var front_shoulder := torso_top + Vector2(14, 3)
-	var front_elbow := torso_top + Vector2(22, 18)
-	var reach := 31.0 + attack * 22.0
-	var front_fist := torso_top + Vector2(reach, 21 - attack * 9.0)
-	_stroke(front_shoulder, front_elbow, skin, 15)
-	_stroke(front_elbow, front_fist - Vector2(4, 0), skin, 12)
-	_stroke(front_fist - Vector2(5, 0), front_fist + Vector2(3, 0), Color("#f6ede3"), 10)
-	draw_circle(front_fist + Vector2(6, -1), 6.5, INK)
-	draw_circle(front_fist + Vector2(6, -1), 4.7, skin)
-	draw_circle(front_fist + Vector2(7, -3), 1.8, highlight)
-	# Small knee and boot details keep the silhouette legible against the mat.
-	draw_line(knee_front + Vector2(-5, 1), knee_front + Vector2(5, 1), tint.lightened(.45), 1.5, true)
+	# Lead arm is one continuous shape. It slowly extends during the strike,
+	# then folds back to guard during recovery.
+	var fist_x := 20.0 + pose * 24.0
+	var fist_y := shoulder_y + 17.0 - pose * 9.0
+	_outline_shape(PackedVector2Array([
+		Vector2(torso_x + 10, shoulder_y + 2), Vector2(torso_x + 17, shoulder_y + 2),
+		Vector2(torso_x + 25, shoulder_y + 10), Vector2(torso_x + 23, shoulder_y + 16),
+		Vector2(torso_x + fist_x - 2, fist_y - 4), Vector2(torso_x + fist_x + 5, fist_y - 4),
+		Vector2(torso_x + fist_x + 8, fist_y + 2), Vector2(torso_x + fist_x + 3, fist_y + 7),
+		Vector2(torso_x + fist_x - 4, fist_y + 4), Vector2(torso_x + 16, shoulder_y + 20),
+		Vector2(torso_x + 9, shoulder_y + 13)]), skin, 2.8)
+	# A small wrist wrap is inset on the forearm rather than another outlined part.
+	draw_line(Vector2(torso_x + fist_x - 5, fist_y - 3), Vector2(torso_x + fist_x - 5, fist_y + 3), Color("#f5eee7"), 2.5, true)
