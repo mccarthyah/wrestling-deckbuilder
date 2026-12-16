@@ -16,6 +16,7 @@ var action_clock := ACTION_DURATION
 var action_active := false
 var side := 1
 var move_style := "strike"
+var windup := 0.0
 
 func select_move(label: String, kind: String) -> void:
 	var n := label.to_lower()
@@ -32,6 +33,12 @@ func select_move(label: String, kind: String) -> void:
 		move_style = "sweep"
 	if kind == "Pin":
 		move_style = "pin"
+	if "suplex" in n:
+		move_style = "suplex"
+	elif "powerbomb" in n:
+		move_style = "powerbomb"
+	elif "dropkick" in n:
+		move_style = "aerial"
 var clock := 0.0
 var player := AudioStreamPlayer.new()
 # WAV data is immutable and shared across bouts. Playback remains per ring.
@@ -101,6 +108,7 @@ func _process(delta: float) -> void:
 	if action_active:
 		action_clock = minf(action_clock + delta, ACTION_DURATION)
 		var progress := action_clock / ACTION_DURATION
+		windup = sin(PI * clampf(progress / .28, 0.0, 1.0))
 		# Clear wind-up, a held contact beat, then a readable recovery. The
 		# impact flash is shorter than the full body motion.
 		if progress < 0.28:
@@ -209,12 +217,13 @@ func _draw() -> void:
 		draw_ellipse_shadow(foot)
 		var turn := 0.0
 		var lift := 0.0
-		if move_style == "throw" and action_active:
+		if move_style in ["throw","suplex","powerbomb"] and action_active:
 			if attacker:
 				turn = -dir * .23 * contact
 			else:
-				lift = 48.0 * contact * scale_factor
-				turn = side * 1.35 * contact
+				var phase := action_clock / ACTION_DURATION
+				lift = (75.0 if move_style == "powerbomb" else 48.0) * smoothstep(.18,.43,phase) * (1.0-smoothstep(.48,.64,phase)) * scale_factor
+				turn = side * (2.8 if move_style == "suplex" else 1.5) * contact
 		elif move_style == "aerial" and attacker:
 			lift = 35.0 * contact * scale_factor
 			turn = dir * .55 * contact
@@ -223,6 +232,8 @@ func _draw() -> void:
 			foot.y -= 12.0 * contact * scale_factor
 		else:
 			turn = dir * (.10 if attacker else -.23) * contact
+		if attacker:
+			foot.x -= dir * 12.0 * windup * scale_factor
 		foot.y -= lift
 		draw_set_transform(foot, turn, Vector2(dir,1) * scale_factor)
 		_fighter(left if dir == 1 else right, dir, hero_id if dir == 1 else rival_id)
@@ -251,7 +262,8 @@ func _outline_shape(points: PackedVector2Array, fill: Color, width := 2.5) -> vo
 func _limb(a: Vector2, b: Vector2, wa: float, wb: float, col: Color) -> void:
 	var n := (b-a).normalized().orthogonal()
 	_outline_shape(PackedVector2Array([a+n*wa,b+n*wb,b-n*wb,a-n*wa]),col,1.8)
-	draw_line(a+n*wa*.48,b+n*wb*.48,col.lightened(.23),2.0,true)
+	draw_colored_polygon(PackedVector2Array([a+n*wa*.8,b+n*wb*.8,b+n*wb*.2,a+n*wa*.2]),col.lightened(.18))
+	draw_colored_polygon(PackedVector2Array([a-n*wa*.8,b-n*wb*.8,b-n*wb*.3,a-n*wa*.3]),col.darkened(.20))
 
 func _joint(p: Vector2, radius: float, col: Color) -> void:
 	draw_circle(p,radius+1.1,INK,true,-1.0,true)
@@ -301,7 +313,8 @@ func _fighter(tint: Color, dir: int, id: String) -> void:
 			draw_line(chest+Vector2(x*3,17+j*5),chest+Vector2(x*8,18+j*5),shade,1.2,true)
 	_outline_shape(PackedVector2Array([hip+Vector2(-14*broad,-7),hip+Vector2(14*broad,-7),hip+Vector2(13*broad,8),hip+Vector2(0,12),hip+Vector2(-13*broad,8)]),gear,2)
 	draw_line(hip+Vector2(-12*broad,-5),hip+Vector2(12*broad,-5),tint.lightened(.45),3,true)
-	_joint(head,10.5,skin)
+	_outline_shape(PackedVector2Array([head+Vector2(-8,-8),head+Vector2(2,-11),head+Vector2(9,-7),head+Vector2(10,0),head+Vector2(12,2),head+Vector2(8,4),head+Vector2(6,9),head+Vector2(-3,10),head+Vector2(-9,4)]),skin,1.7)
+	draw_circle(head+Vector2(-6,0),2.6,shade,true,-1.0,true)
 	var masked := id in ["high_flyer","masked_menace","north","the_immortal"]
 	var hair := Color("#d9a83e") if id in ["heel","golden_boy"] else INK
 	if masked:
@@ -310,12 +323,16 @@ func _fighter(tint: Color, dir: int, id: String) -> void:
 	else:
 		draw_arc(head,8.5,PI,TAU,20,hair,5,true)
 	draw_line(head+Vector2(1,-3),head+Vector2(8,-4),INK,2,true)
-	draw_circle(head+Vector2(6,-1),1.4,Color.WHITE)
+	draw_circle(head+Vector2(6,-1),1.7,Color.WHITE)
+	draw_circle(head+Vector2(7,-1),.85,INK)
 	draw_line(head+Vector2(4,5),head+Vector2(8,4),shade,1.5,true)
 	var shoulder := chest+Vector2(13*broad,3)
 	var lead_elbow := shoulder+Vector2(9,16)
 	var lead_fist := lead_elbow+Vector2(9,-13)
-	if move_style in ["strike","sweep","throw","hold","pin"]:
+	if dir == side:
+		lead_elbow.x -= 8.0*windup
+		lead_fist.x -= 14.0*windup
+	if move_style in ["strike","sweep","throw","hold","pin","suplex","powerbomb"]:
 		lead_elbow = lead_elbow.lerp(shoulder+Vector2(18,-2 if move_style == "sweep" else 5),p)
 		lead_fist = lead_fist.lerp(shoulder+Vector2(35,-7 if move_style == "sweep" else 2),p)
 	_joint(shoulder,8*broad,skin)
