@@ -1,18 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2a1f35"/>
-      <stop offset="100%" stop-color="#141218"/>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#292039"/>
+      <stop offset="1" stop-color="#0b0c16"/>
+    </linearGradient>
+    <linearGradient id="mat" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#637ba0"/>
+      <stop offset="1" stop-color="#28334f"/>
+    </linearGradient>
+    <linearGradient id="apron" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#271e39"/>
+      <stop offset="1" stop-color="#131321"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe38a"/>
+      <stop offset="1" stop-color="#d99032"/>
     </linearGradient>
   </defs>
-  <rect width="128" height="128" rx="24" fill="url(#bg)"/>
-  <rect x="24" y="34" width="80" height="60" rx="4" fill="none" stroke="#f2c94c" stroke-width="3"/>
-  <line x1="24" y1="50" x2="104" y2="50" stroke="#e85d5d" stroke-width="2.5" opacity="0.9"/>
-  <line x1="24" y1="64" x2="104" y2="64" stroke="#f5f0e8" stroke-width="2" opacity="0.7"/>
-  <line x1="24" y1="78" x2="104" y2="78" stroke="#e85d5d" stroke-width="2.5" opacity="0.9"/>
-  <circle cx="24" cy="34" r="4" fill="#b8b0a4"/>
-  <circle cx="104" cy="34" r="4" fill="#b8b0a4"/>
-  <circle cx="24" cy="94" r="4" fill="#b8b0a4"/>
-  <circle cx="104" cy="94" r="4" fill="#b8b0a4"/>
-  <text x="64" y="72" font-family="Arial Black, Arial, sans-serif" font-size="28" font-weight="900" text-anchor="middle" fill="#f2c94c">RB</text>
+
+  <!-- Dark arena tile with warm/cool corner lights. -->
+  <rect width="512" height="512" rx="76" fill="url(#night)"/>
+  <path d="M36 83 117 52 215 123 148 166Z" fill="#df4555" opacity=".24"/>
+  <path d="m476 83-81-31-98 71 67 43Z" fill="#38bce9" opacity=".24"/>
+  <path d="M70 354 442 354 488 415 24 415Z" fill="#080a12" opacity=".75"/>
+  <ellipse cx="256" cy="343" rx="213" ry="37" fill="#05060c" opacity=".62"/>
+
+  <!-- Canvas, inset logo and ring apron, shown in a clear three-quarter view. -->
+  <path d="m70 151 354 0 62 195-430 0Z" fill="url(#mat)" stroke="#d7d9e2" stroke-width="7" stroke-linejoin="round"/>
+  <path d="m100 171 294 0 44 145-380 0Z" fill="none" stroke="#c8d5e8" stroke-width="4" opacity=".68"/>
+  <path d="m173 221 166 0 21 70-208 0Z" fill="#151829" opacity=".38"/>
+  <path d="m164 216 172 0 22 71-214 0Z" fill="#20223a" stroke="#f0c867" stroke-width="3"/>
+  <text x="255" y="266" text-anchor="middle" font-family="Arial, sans-serif" font-size="45" font-weight="900" letter-spacing="4" fill="url(#gold)" stroke="#31223a" stroke-width="2" paint-order="stroke">RB</text>
+
+  <!-- Near apron panels add depth and make the shape read unmistakably as a ring. -->
+  <path d="m14 346 484 0-10 61-464 0Z" fill="url(#apron)" stroke="#d5bd83" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m26 365 460 0" stroke="#db4058" stroke-width="8"/>
+  <path d="m23 382 466 0" stroke="#e9dfea" stroke-width="5" opacity=".88"/>
+  <path d="m20 399 470 0" stroke="#42bce8" stroke-width="7"/>
+  <path d="m45 359 2 41m420-41-2 41" stroke="#f2c94c" stroke-width="3" opacity=".85"/>
+
+  <!-- Four chunky ring posts and stacked ropes, carefully layered at each corner. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Rope shadows -->
+    <path d="m70 151 354 0m-430 195 484 0M70 151 14 346m354-195 60 195" stroke="#10111d" stroke-width="15"/>
+    <path d="m70 151 354 0m-430 195 484 0M70 151 14 346m354-195 60 195" stroke="#ef5262" stroke-width="8" transform="translate(0 17)"/>
+    <path d="m70 151 354 0m-430 195 484 0M70 151 14 346m354-195 60 195" stroke="#eee7e6" stroke-width="7" transform="translate(0 37)"/>
+    <path d="m70 151 354 0m-430 195 484 0M70 151 14 346m354-195 60 195" stroke="#46c4ea" stroke-width="8" transform="translate(0 57)"/>
+  </g>
+  <!-- Steel posts -->
+  <g stroke="#10111d" stroke-width="8" stroke-linejoin="round">
+    <path d="m56 118 27 0-2 239-28 0Z" fill="#d8d7d4"/>
+    <path d="m410 118 28 0 21 239-29 0Z" fill="#d8d7d4"/>
+    <path d="m3 320 28 0-3 92-26 0Z" fill="#bfc3ce"/>
+    <path d="m481 320 28 0 3 92-27 0Z" fill="#bfc3ce"/>
+  </g>
+  <!-- Corner pads -->
+  <g stroke="#10111d" stroke-width="6" stroke-linejoin="round">
+    <path d="m48 166 43 0-1 31-44 0Z" fill="#e34b5c"/>
+    <path d="m407 166 43 0 5 31-44 0Z" fill="#41b9e3"/>
+    <path d="m0 344 36 0-1 31-34 0Z" fill="#e34b5c"/>
+    <path d="m476 344 35 0 1 31-35 0Z" fill="#41b9e3"/>
+  </g>
+  <!-- Top edge highlights and post caps -->
+  <path d="m70 151 354 0" stroke="#fff0c2" stroke-width="4" opacity=".8"/>
+  <g fill="url(#gold)" stroke="#382b3b" stroke-width="5">
+    <circle cx="69" cy="151" r="12"/><circle cx="424" cy="151" r="12"/>
+    <circle cx="14" cy="346" r="12"/><circle cx="498" cy="346" r="12"/>
+  </g>
 </svg>
